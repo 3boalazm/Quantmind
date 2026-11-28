@@ -26,6 +26,15 @@ export interface Category {
   archived: boolean;
 }
 
+/**
+ * A spending category with no fixed amount (0 from each salary). Nothing is set aside for it, so
+ * what is spent on it just adds up: there is no shortfall to confirm or to borrow, and the month
+ * close covers the total out of what the other categories have left.
+ */
+export function isOpen(category: Pick<Category, "kind" | "monthly">): boolean {
+  return category.kind === "spend" && category.monthly < TOL;
+}
+
 export type AccountKind = "bank" | "cash" | "wallet";
 
 export interface Account {
@@ -496,7 +505,7 @@ export function planClose(categories: Category[], entries: Entry[], cycle: Cycle
     if (c.kind === "invest") continue;
     const deficit = -bal(c.id);
     if (deficit < TOL) continue;
-    const got = draw(deficit, c.id, null, "تغطية زيادة الصرف");
+    const got = draw(deficit, c.id, null, isOpen(c) ? "تغطية مصروف فئة مفتوحة" : "تغطية زيادة الصرف");
     covered += got;
     uncovered += deficit - got;
   }
@@ -691,6 +700,8 @@ export function expense(state: BudgetState, day: ISODate, input: ExpenseInput): 
       }
       out.push(line(day, "loan", short, { category: lender.id, to_category: category.id, note: `سلفة لتغطية: ${noteOf(input.note) || category.name}` }));
       said.push(`«${category.name}» استلفت ${money.format(short)} جنيه من «${lender.name}».`);
+    } else if (isOpen(category)) {
+      // Nothing was set aside for this category: the spending simply adds up on it.
     } else if (!yes(input.confirm)) {
       throw new ConfirmError(
         `«${category.name}» فيها ${money.format(Math.max(0, held))} جنيه والمصروف ${money.format(amount)}: ناقص ${money.format(short)}. ` +
@@ -700,7 +711,11 @@ export function expense(state: BudgetState, day: ISODate, input: ExpenseInput): 
   }
   out.push(line(day, "expense", amount, { category: category.id, account: account.id, incidental: yes(input.incidental), note: noteOf(input.note) }));
   const left = round2(held + (out.length > 1 ? short : 0) - amount);
-  said.unshift(`اتسجل ${money.format(amount)} جنيه من «${category.name}». الباقي فيها ${money.format(left)}.`);
+  if (isOpen(category) && out.length === 1 && left < TOL) {
+    said.unshift(`اتسجل ${money.format(amount)} جنيه على «${category.name}». الفئة مفتوحة بدون مبلغ ثابت، فالمصروف بيتجمع عليها.`);
+  } else {
+    said.unshift(`اتسجل ${money.format(amount)} جنيه من «${category.name}». الباقي فيها ${money.format(left)}.`);
+  }
   return { entries: out, message: said.join(" ") };
 }
 

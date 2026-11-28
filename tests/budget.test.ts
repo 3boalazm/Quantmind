@@ -154,6 +154,39 @@ describe("spending", () => {
     expect(b.now().categories[FUN]).toBe(-200);
   });
 
+  it("lets spending add up on a category with no fixed amount, without asking", () => {
+    const open = cat(6, "مشتريات", 0);
+    const state: BudgetState = { categories: [...categories, open], accounts, entries: [] };
+    const b = { state, store: (rows: NewEntry[]) => rows.forEach((row, i) => state.entries.push({ ...row, id: state.entries.length + i + 1 } as Entry)) };
+    b.store(budget.income(state, "2026-11-25", { amount: 6500, account: BANK, source: "salary" }).entries);
+    expect(budget.isOpen(open)).toBe(true);
+    const first = budget.expense(state, "2026-11-26", { amount: 100, category: 6, account: BANK });
+    b.store(first.entries);
+    b.store(budget.expense(state, "2026-11-27", { amount: 250.5, category: 6, account: BANK }).entries);
+    const now = budget.balances(state.entries);
+    expect(first.entries.map((e) => e.type)).toEqual(["expense"]);
+    expect(first.message).toContain("بيتجمع عليها");
+    expect(now.categories[6]).toBe(-350.5);
+    expect(now.debts).toEqual([]);
+    expectBalanced(now);
+  });
+
+  it("only treats spending categories with a zero amount as open", () => {
+    expect(budget.isOpen(cat(7, "أكل", 0))).toBe(true);
+    expect(budget.isOpen(cat(7, "أكل", 0.004))).toBe(true);
+    expect(budget.isOpen(cat(7, "أكل", 1))).toBe(false);
+    expect(budget.isOpen(cat(8, "عوارض", 0, "buffer"))).toBe(false);
+    expect(budget.isOpen(cat(9, "استثمار", 0, "invest"))).toBe(false);
+  });
+
+  it("still honours a loan asked for on an open category", () => {
+    const open = cat(6, "مشتريات", 0);
+    const state: BudgetState = { categories: [...categories, open], accounts, entries: [] };
+    state.entries.push(...(budget.income(state, "2026-11-25", { amount: 6500, account: BANK, source: "salary" }).entries as Entry[]));
+    const result = budget.expense(state, "2026-11-26", { amount: 300, category: 6, account: BANK, borrow_from: FOOD });
+    expect(result.entries.map((e) => e.type)).toEqual(["loan", "expense"]);
+  });
+
   it("borrows the shortfall from another category and tracks it", () => {
     const b = funded();
     const result = b.run(budget.expense(b.state, "2026-11-27", { amount: 1800, category: CAR, account: BANK, incidental: true, borrow_from: FOOD }));
@@ -251,6 +284,24 @@ describe("month close", () => {
     // Nothing is left anywhere: the overspending and the loan carry into the next cycle.
     expect(plan).toMatchObject({ leftover: 0, covered: 0, repaid: 0, to_invest: 0, uncovered: 450, debts_left: 800 });
     expect(plan.entries).toEqual([]);
+  });
+
+  it("covers what an open category collected out of the others' leftovers before investing", () => {
+    const open = cat(6, "مشتريات", 0);
+    const all = [...categories, open];
+    const b = month();
+    b.state.categories = all;
+    b.run(budget.expense(b.state, "2026-11-01", { amount: 2600, category: FOOD, account: BANK }));
+    b.run(budget.expense(b.state, "2026-11-02", { amount: 120, category: 6, account: BANK }));
+    b.run(budget.expense(b.state, "2026-11-09", { amount: 80, category: 6, account: BANK }));
+    const plan = budget.planClose(all, b.state.entries, cycle);
+    // Food kept 400, car 1,000, going out 500: 200 goes to the open category, the rest is invested.
+    expect(plan).toMatchObject({ leftover: 1900, covered: 200, uncovered: 0, to_invest: 1700 });
+    expect(plan.entries.some((e) => e.note === "تغطية مصروف فئة مفتوحة" && e.to_category === 6)).toBe(true);
+    b.store(plan.entries);
+    expect(b.now().categories[6]).toBe(0);
+    const report = budget.cycleReport(all, b.state.entries, cycle);
+    expect(report.lines.find((l) => l.category === 6)).toMatchObject({ allocated: 0, spent: 200 });
   });
 
   it("repays a loan out of other categories' leftovers before investing", () => {
