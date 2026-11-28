@@ -19,7 +19,7 @@ export interface StateResponse {
   /** Where `add` came from: asked for, cash already waiting, money the budget has ready, or the monthly amount. */
   add_source: "asked" | "wallet" | "budget" | "monthly";
   /** Real book only: deposits that came from the budget, by ledger row id. */
-  budget_links: Record<number, { date: ISODate; cycle: { start: ISODate; end: ISODate } }>;
+  budget_links: Record<number, { date: ISODate; cycle: { start: ISODate; end: ISODate }; kind: "to_portfolio" | "from_portfolio" }>;
   summary: Summary;
   ledger: LedgerRow[];
   prices: LatestPrice[];

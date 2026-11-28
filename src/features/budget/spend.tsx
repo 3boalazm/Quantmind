@@ -174,9 +174,9 @@ function Spend({ data, budget }: { data: BudgetView; budget: BudgetHandle }) {
           ) : null}
 
           {open && value > 0 ? (
-            <p className="t-small t-muted">
+            <Notice>
               «{picked?.name}» فئة مفتوحة: المصروف بيتجمع عليها (هتبقى <N>{egp2(spentOf(picked!.id) + value)}</N> الشهر ده) وبيتخصم من باقي الفئات وقت الإقفال.
-            </p>
+            </Notice>
           ) : null}
 
           {picked?.kind === "buffer" ? null : (

@@ -5,6 +5,9 @@ import type { Config } from "@/lib/engine";
 export const BOOKS = ["paper", "real"] as const;
 export type Book = (typeof BOOKS)[number];
 
+/** The book the budget invests into and the emergency gate applies to: real money only. */
+export const LINKED_BOOK: Book = "real";
+
 export function isBook(value: unknown): value is Book {
   return typeof value === "string" && (BOOKS as readonly string[]).includes(value);
 }

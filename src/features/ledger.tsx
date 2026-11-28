@@ -194,6 +194,15 @@ export function LedgerScreen() {
               <div />
             )}
 
+            {op === "withdraw" && data.book === "real" ? (
+              <div className="full">
+                <Notice>
+                  لو السحب ده داخل حساب في الميزانية، سجّله من <Link href="/budget/income?source=portfolio" className="t-ok">دخل وتوزيع ← من المحفظة</Link> علشان يتسجل
+                  في الدفترين مع بعض. اللي بيتسجل من هنا بيخرج من المحفظة بس.
+                </Notice>
+              </div>
+            ) : null}
+
             {op !== "sell" ? (
               <Field label="المبلغ بالجنيه" className={op === "buy" ? undefined : "full"}>
                 <Input type="number" inputMode="decimal" dir="ltr" required min="0.01" step="0.01" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -320,7 +329,8 @@ export function LedgerScreen() {
                             {row.note ? <span>{row.note}</span> : null}
                             {row.id !== undefined && data.budget_links[row.id] ? (
                               <Link className="t-ok" href={`/budget/close?cycle=${encodeURIComponent(data.budget_links[row.id].cycle.start)}`}>
-                                تقرير دورة <D>{cycleLabel(data.budget_links[row.id].cycle)}</D>
+                                {data.budget_links[row.id].kind === "from_portfolio" ? "سحب للميزانية · دورة " : "تقرير دورة "}
+                                <D>{cycleLabel(data.budget_links[row.id].cycle)}</D>
                               </Link>
                             ) : null}
                           </div>

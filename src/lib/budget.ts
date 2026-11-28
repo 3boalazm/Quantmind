@@ -47,7 +47,8 @@ export interface Account {
 
 export type EntryType = "income" | "allocate" | "expense" | "transfer" | "loan" | "repay" | "move" | "invest";
 
-export type IncomeSource = "salary" | "extra" | "opening" | "reconcile";
+/** `portfolio` is cash taken back out of the portfolio: money that already was yours, not something earned. */
+export type IncomeSource = "salary" | "extra" | "opening" | "reconcile" | "portfolio";
 
 /**
  * One line of the budget.
@@ -60,6 +61,9 @@ export type IncomeSource = "salary" | "extra" | "opening" | "reconcile";
  * repay     `category` (the borrower) pays back `to_category` (the lender)
  * move      money goes from `account` to `to_account`; no category changes
  * invest    `category` pays out of `account` into the portfolio
+ *
+ * An `income` line whose source is `portfolio` is the way back: cash withdrawn from the portfolio
+ * arrives in `account` and waits to be distributed like any other income.
  */
 export interface Entry {
   id?: number;
@@ -310,7 +314,8 @@ export interface CategoryLine {
 export interface CycleReport {
   cycle: Cycle;
   lines: CategoryLine[];
-  income: { salary: number; extra: number; other: number; total: number };
+  /** `portfolio` is cash taken back from the portfolio: it is shown, but it is not earnings and stays out of `total`. */
+  income: { salary: number; extra: number; other: number; portfolio: number; total: number };
   allocated: number;
   spent: number;
   incidental: { total: number; count: number };
@@ -360,7 +365,7 @@ export function cycleReport(categories: Category[], entries: Entry[], cycle: Cyc
       closing,
     });
   }
-  const income = { salary: 0, extra: 0, other: 0, total: 0 };
+  const income = { salary: 0, extra: 0, other: 0, portfolio: 0, total: 0 };
   let invested = 0;
   const incident = { total: 0, count: 0 };
   const loans: CycleReport["loans"] = [];
@@ -368,6 +373,7 @@ export function cycleReport(categories: Category[], entries: Entry[], cycle: Cyc
     if (e.type === "income") {
       if (e.source === "salary") income.salary += e.amount;
       else if (e.source === "extra") income.extra += e.amount;
+      else if (e.source === "portfolio") income.portfolio += e.amount;
       else income.other += e.amount;
     }
     if (e.type === "expense" && e.incidental) {
@@ -384,6 +390,7 @@ export function cycleReport(categories: Category[], entries: Entry[], cycle: Cyc
   income.salary = round2(income.salary);
   income.extra = round2(income.extra);
   income.other = round2(income.other);
+  income.portfolio = round2(income.portfolio);
   income.total = round2(income.salary + income.extra + income.other);
   // Opening balances and corrections are not earnings, so the rate is measured against what was earned.
   const earned = income.salary + income.extra;
@@ -803,6 +810,25 @@ export function invest(state: BudgetState, day: ISODate, input: { amount?: unkno
   return {
     entries: [line(day, "invest", amount, { category: category.id, account: account.id, note: "تحويل للمحفظة" })],
     message: `اتحوّل ${money.format(amount)} جنيه من «${account.name}» وبقى إيداع في المحفظة. افتح خطة الشراء علشان توزّعه.`,
+  };
+}
+
+/** True for the lines that cross to or from the portfolio: the transfer out and the withdrawal back. */
+export function crossesToPortfolio(entry: Pick<Entry, "type" | "source">): boolean {
+  return entry.type === "invest" || (entry.type === "income" && entry.source === "portfolio");
+}
+
+/**
+ * Cash taken out of the portfolio and paid into an account here. It waits to be distributed, and it
+ * is not earnings: it stays out of the month's income and out of the investment rate.
+ */
+export function fromPortfolio(state: BudgetState, day: ISODate, input: { amount?: unknown; account?: unknown; note?: unknown }): BudgetResult {
+  const amount = amountOf(input.amount);
+  const account = accountOf(state, input.account, "اتحوّل على حساب");
+  const note = noteOf(input.note);
+  return {
+    entries: [line(day, "income", amount, { account: account.id, source: "portfolio", note: note || "سحب من المحفظة" })],
+    message: `اتسحب ${money.format(amount)} جنيه من المحفظة ودخلوا «${account.name}». المبلغ مستني التوزيع على الفئات.`,
   };
 }
 

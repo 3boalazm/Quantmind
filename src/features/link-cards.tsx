@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Coins, TrendingUp } from "lucide-react";
-import { planGap } from "@/lib/link";
+import { ArrowDownToLine, Bell, Coins, Landmark, LifeBuoy, ShieldAlert, ShieldCheck, TrendingUp } from "lucide-react";
+import { planGap, type LinkCheck, type LinkView } from "@/lib/link";
 import { egp, formatDate } from "@/lib/format";
 import { useLink, type LinkHandle } from "@/state/link";
 import { usePortfolio } from "@/state/portfolio-provider";
-import { Button, Card, CardHead, Notice } from "@/ui";
+import { Button, Card, CardHead, Notice, Progress } from "@/ui";
+import { PillBars, type BarDatum } from "@/ui/charts";
 import { D, N } from "@/ui/text";
 import { cycleLabel } from "./budget/shared";
 
@@ -55,46 +56,131 @@ export function BudgetReadyCard() {
   );
 }
 
-/** Budget side: what the real portfolio is worth now and what the budget last sent to it. */
+/**
+ * Budget side: the portfolio as one more place the money lives. Its cash and its assets are shown
+ * apart, and neither is part of «كل الفلوس» above, which counts the budget's own accounts only, so
+ * no pound is counted twice. The two buttons are the two ways across.
+ */
 export function PortfolioGlanceCard() {
   const router = useRouter();
   const app = usePortfolio();
   const link = useLink();
   const { data } = link;
   if (!data) return link.error ? <LoadFailed link={link} /> : null;
-  const { value, contributions, transferred } = data.portfolio;
+  const { value, contributions, place, transferred, withdrawn } = data.portfolio;
   if (value < 0.5 && !transferred.last) return null;
   return (
     <Card className="span-12">
-      <div className="row row--between row--wrap">
-        <div className="stack stack--sm">
-          <span className="t-label">قيمة محفظتك الاستثمارية (الدفتر الحقيقي)</span>
-          <div className="num num--md">
+      <CardHead
+        title="المحفظة الاستثمارية"
+        hint="مكان تاني للفلوس غير حسابات الميزانية: مش داخلة في «كل الفلوس» علشان ماتتحسبش مرتين."
+        actions={
+          <Button
+            size="sm"
+            variant="soft"
+            arrow
+            icon={<TrendingUp />}
+            onClick={() => {
+              app.setBook("real");
+              router.push("/");
+            }}
+          >
+            عرض المحفظة
+          </Button>
+        }
+      />
+      <div className="kv">
+        <div>
+          <b>
             <N>{egp(value)}</N>
-            <small>ج.م</small>
-          </div>
-          <span className="t-small t-muted">
-            إجمالي المدفوع <N>{egp(contributions)}</N> جنيه
-            {transferred.last ? (
-              <>
-                {" · "}آخر تحويل من الميزانية <N>{egp(transferred.last.amount)}</N> جنيه يوم <D>{formatDate(transferred.last.date)}</D>
-              </>
-            ) : null}
-          </span>
+          </b>
+          <span>القيمة الكلية</span>
         </div>
-        <Button
-          variant="soft"
-          arrow
-          icon={<TrendingUp />}
-          onClick={() => {
-            app.setBook("real");
-            router.push("/");
-          }}
-        >
-          عرض المحفظة
+        <div>
+          <b>
+            <N>{egp(place.cash)}</N>
+          </b>
+          <span>كاش مستني (مش مستثمر)</span>
+        </div>
+        <div>
+          <b>
+            <N>{egp(place.invested)}</N>
+          </b>
+          <span>أصول مستثمرة</span>
+        </div>
+      </div>
+      <span className="t-small t-muted">
+        إجمالي المدفوع <N>{egp(contributions)}</N> جنيه
+        {transferred.last ? (
+          <>
+            {" · "}آخر تحويل من الميزانية <N>{egp(transferred.last.amount)}</N> جنيه يوم <D>{formatDate(transferred.last.date)}</D>
+          </>
+        ) : null}
+        {withdrawn.last ? (
+          <>
+            {" · "}آخر سحب للميزانية <N>{egp(withdrawn.last.amount)}</N> جنيه يوم <D>{formatDate(withdrawn.last.date)}</D>
+          </>
+        ) : null}
+      </span>
+      <div className="row row--wrap">
+        {data.budget.invest_ready >= 0.5 ? (
+          <Button size="sm" variant="ink" icon={<Coins />} href="/budget/close">
+            حوّل للمحفظة
+          </Button>
+        ) : null}
+        <Button size="sm" variant="soft" icon={<ArrowDownToLine />} href="/budget/income?source=portfolio">
+          اسحب للميزانية
         </Button>
       </div>
+      <LinkStatus check={data.check} />
     </Card>
+  );
+}
+
+/** One line under the card: the two sides agree, or how many lines do not. */
+function LinkStatus({ check }: { check: LinkCheck }) {
+  if (check.ok) {
+    return (
+      <span className="t-small t-ok row">
+        <ShieldCheck aria-hidden /> الربط متطابق: كل تحويل وسحب ليه مقابله في الدفترين.
+      </span>
+    );
+  }
+  return (
+    <span className="t-small t-warn row">
+      <ShieldAlert aria-hidden /> فيه <N>{check.issues.length}</N> حركة مش متطابقة بين الميزانية والمحفظة. التفاصيل في التنبيه تحت.
+    </span>
+  );
+}
+
+/**
+ * Raised on both sides when the budget and the portfolio disagree about a line that crossed, so a
+ * deposit that exists on one side only is seen the day it happens and not months later.
+ */
+export function LinkCheckNotice() {
+  const link = useLink();
+  const check = link.data?.check;
+  if (!check || check.ok) return null;
+  return (
+    <div className="span-12">
+      <Notice icon={<ShieldAlert aria-hidden />} role="alert">
+        <b>الميزانية والمحفظة مش متطابقين</b>
+        <div className="stack stack--sm">
+          {check.issues.map((issue, i) => (
+            <span key={`${issue.kind}-${issue.date}-${i}`}>{issue.text}</span>
+          ))}
+        </div>
+        <span className="t-small t-muted">
+          اللي اتحوّل: الميزانية <N>{egp(check.sent.budget)}</N> والمحفظة <N>{egp(check.sent.portfolio)}</N> جنيه
+          {check.returned.budget > 0 || check.returned.portfolio > 0 ? (
+            <>
+              {" · "}اللي اتسحب: الميزانية <N>{egp(check.returned.budget)}</N> والمحفظة <N>{egp(check.returned.portfolio)}</N> جنيه
+            </>
+          ) : null}
+          . التصحيح: الحركة اللي في الميزانية بس تتحذف من «حركات الشهر» وتتسجل تاني، واللي في المحفظة بس تتحذف من «العمليات».
+        </span>
+      </Notice>
+    </div>
   );
 }
 
@@ -162,4 +248,191 @@ export function PlanFromBudget() {
       ) : null}
     </Card>
   );
+}
+
+/* ---------------------------------------------------------------- net worth, emergency fund, commitments */
+
+const monthLabel = (month: string) => `${month.slice(5)}/${month.slice(2, 4)}`;
+
+function netWorthBars(series: LinkView["networth"]["series"]): BarDatum[] {
+  return series.map((point, i) => ({
+    label: monthLabel(point.month),
+    value: Math.max(0, Math.round(point.total)),
+    inner: Math.max(0, Math.round(point.portfolio)),
+    title: `${i === series.length - 1 ? "دلوقتي" : formatDate(point.date)}: الإجمالي ${egp(point.total)} · منها في المحفظة ${egp(point.portfolio)}`,
+  }));
+}
+
+/** Everything held once, with a column for each month: transfers between the two sides do not move it. */
+export function NetWorthCard({ data }: { data: LinkView }) {
+  const { now, change, series } = data.networth;
+  if (now.total < 0.5 && series.length < 2) return null;
+  return (
+    <Card className="span-7">
+      <CardHead
+        title="صافي الثروة"
+        hint="حسابات الميزانية + المحفظة (كاش وأصول) مرة واحدة. التحويل بينهم مابيغيّرش الرقم؛ اللي بيغيّره الدخل والمصروف وأسعار الأصول."
+        actions={<Landmark aria-hidden />}
+      />
+      <div className="row row--between row--wrap">
+        <div className="stack stack--sm">
+          <div className="num num--md">
+            <N>{egp(now.total)}</N>
+            <small>ج.م</small>
+          </div>
+          {change !== null ? (
+            <span className="t-small t-muted">
+              {change === 0 ? (
+                "زي آخر الشهر اللي فات."
+              ) : (
+                <>
+                  {change > 0 ? "زاد" : "نقص"} <N>{egp(Math.abs(change))}</N> جنيه عن آخر الشهر اللي فات
+                </>
+              )}
+            </span>
+          ) : null}
+        </div>
+        <div className="kv">
+          <div>
+            <b>
+              <N>{egp(now.budget)}</N>
+            </b>
+            <span>في حسابات الميزانية</span>
+          </div>
+          <div>
+            <b>
+              <N>{egp(now.portfolio)}</N>
+            </b>
+            <span>في المحفظة</span>
+          </div>
+        </div>
+      </div>
+      {series.length > 1 ? (
+        <div
+          role="img"
+          aria-label={`صافي الثروة شهر بشهر: ${series.map((p) => `${monthLabel(p.month)} ${egp(p.total)} جنيه`).join("، ")}`}
+        >
+          <PillBars data={netWorthBars(series)} hot={series.length - 1} />
+        </div>
+      ) : null}
+      <span className="t-small t-muted">العمود الفاتح الإجمالي، والغامق نصيب المحفظة منه.</span>
+    </Card>
+  );
+}
+
+/** The emergency fund against its target: the condition for buying stocks, or a nudge to set one. */
+export function EmergencyCard({ data }: { data: LinkView }) {
+  const e = data.emergency;
+  if (!e.enabled) {
+    if (!data.budget.ready) return null;
+    return (
+      <div className="span-5">
+        <Notice icon={<LifeBuoy aria-hidden />}>
+          <b>صندوق الطوارئ</b>
+          <span className="t-small">
+            حدّد كام شهر مصروف لازم يتغطوا قبل ما تشتري أسهم، والأسهم بتستنى في النقد لحد ما الصندوق يكتمل.
+          </span>
+          <Button size="sm" variant="soft" href="/budget/setup">
+            حدّد الهدف
+          </Button>
+        </Notice>
+      </div>
+    );
+  }
+  return (
+    <Card className="span-5" tone={e.met ? "mint" : undefined}>
+      <CardHead title="صندوق الطوارئ" hint={`هدفه ${e.months} شهور مصروف.`} actions={<LifeBuoy aria-hidden />} />
+      <div className="num num--md">
+        <N>{egp(e.held)}</N>
+        <small>
+          من <N>{egp(e.target)}</N> جنيه
+        </small>
+      </div>
+      <Progress value={e.pct} lime={e.met} />
+      <span className="t-small t-muted">
+        {e.target < 0.5 ? (
+          "لسه مفيش مصروف يتحسب منه الهدف، فبوابة الأسهم مفتوحة."
+        ) : e.met ? (
+          "الصندوق مكتمل: بوابة الأسهم مفتوحة."
+        ) : (
+          <>
+            ناقص <N>{egp(e.missing)}</N> جنيه ({e.pct}%). الأسهم مقفولة ونصيبها بيتجمع في النقد لحد ما يكتمل.
+          </>
+        )}
+      </span>
+      <span className="t-small t-muted">
+        المصروف الشهري <N>{egp(e.spend.amount)}</N> جنيه{" "}
+        {e.spend.basis === "actual" ? `(متوسط آخر ${e.spend.months} شهور اتقفلت)` : e.spend.basis === "planned" ? "(من الخطة، لحد ما يخلص شهر)" : ""}
+      </span>
+    </Card>
+  );
+}
+
+/** What slipped: the investment rate under the person's own target, or ready money left waiting. */
+export function CommitmentsList({ data }: { data: LinkView }) {
+  const { lowRate, waiting } = data.commitments;
+  if (!lowRate && !waiting) return null;
+  return (
+    <div className="stack">
+      {lowRate ? (
+        <Notice icon={<Bell aria-hidden />}>
+          <b>نسبة الاستثمار تحت هدفك</b>
+          <span>
+            هدفك <N>{lowRate.target}</N>% من الدخل، وآخر {lowRate.months.length} شهور اتقفلوا على{" "}
+            {lowRate.months.map((m, i) => (
+              <span key={m.start}>
+                {i > 0 ? " و" : ""}
+                <N>{m.rate}</N>%
+              </span>
+            ))}
+            .
+          </span>
+          <Button size="sm" variant="soft" href="/budget/setup">
+            عدّل الهدف أو الخطة
+          </Button>
+        </Notice>
+      ) : null}
+      {waiting ? (
+        <Notice icon={<Bell aria-hidden />}>
+          <b>فلوس جاهزة للاستثمار مستنية</b>
+          <span>
+            <N>{egp(waiting.amount)}</N> جنيه في فئة الاستثمار من <D>{formatDate(waiting.since)}</D> (بقالهم <N>{waiting.days}</N> يوم) ولسه ماتحولوش للمحفظة.
+          </span>
+          <Button size="sm" variant="ink" icon={<Coins />} href="/budget/close">
+            حوّل للمحفظة
+          </Button>
+        </Notice>
+      ) : null}
+    </div>
+  );
+}
+
+/** Budget overview: net worth, the emergency fund and anything that slipped. */
+export function BudgetHealthCards() {
+  const link = useLink();
+  const { data } = link;
+  if (!data) return link.error ? <LoadFailed link={link} /> : null;
+  return (
+    <>
+      <NetWorthCard data={data} />
+      <EmergencyCard data={data} />
+      {data.commitments.any ? (
+        <div className="span-12">
+          <CommitmentsList data={data} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Dashboard and follow-up: only what slipped, nothing when all is fine. `standalone` brings its own grid for screens that are not one. */
+export function CommitmentsNotice({ standalone }: { standalone?: boolean }) {
+  const link = useLink();
+  if (!link.data || !link.data.commitments.any) return null;
+  const list = (
+    <div className="span-12">
+      <CommitmentsList data={link.data} />
+    </div>
+  );
+  return standalone ? <div className="bento">{list}</div> : list;
 }

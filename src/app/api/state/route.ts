@@ -1,5 +1,6 @@
 import { cycleOf } from "@/lib/budget";
 import { isISODate, summary, valuation } from "@/lib/engine";
+import type { StateResponse } from "@/lib/types";
 import { bookOf, guard, handle, HttpError, ok } from "@/server/api";
 import { today } from "@/server/config";
 import { readBudgetSettings, transfersToPortfolio } from "@/server/budget";
@@ -50,10 +51,10 @@ export async function GET(request: Request) {
     }
 
     // Deposits that came from the budget, with the budget cycle each was made in (a link back to its report).
-    const budgetLinks: Record<number, { date: string; cycle: { start: string; end: string } }> = {};
+    const budgetLinks: StateResponse["budget_links"] = {};
     if (book === LINKED_BOOK) {
       const payday = (await readBudgetSettings(q)).payday ?? 1;
-      for (const row of await transfersToPortfolio(q, book)) budgetLinks[row.ledger_id] = { date: row.day, cycle: cycleOf(payday, row.day) };
+      for (const row of await transfersToPortfolio(q, book)) budgetLinks[row.ledger_id] = { date: row.day, cycle: cycleOf(payday, row.day), kind: row.kind };
     }
 
     const latest = prices.instruments().map((instrument) => {

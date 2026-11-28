@@ -217,9 +217,15 @@ def main():
 
         # the budget side shows the portfolio's value and the last transfer
         page.get_by_role("link", name="نظرة عامة").click()
-        glance = page.locator(".card", has_text="قيمة محفظتك الاستثمارية")
+        glance = page.locator(".card", has_text="المحفظة الاستثمارية")
         expect(glance).to_contain_text("4,050")
+        expect(glance).to_contain_text("كاش مستني")
         expect(glance).to_contain_text("آخر تحويل من الميزانية")
+        expect(glance).to_contain_text("الربط متطابق")
+        # the money moved from the accounts to the portfolio: the total of both is what it was before
+        networth = page.locator(".card", has_text="صافي الثروة")
+        expect(networth).to_contain_text("4,900")
+        expect(networth).to_contain_text("في المحفظة")
         shot(page, "b08b-overview-glance")
 
         page.get_by_role("link", name="الاستثمار", exact=True).click()
@@ -234,7 +240,83 @@ def main():
         # the deposit belongs to the budget: it cannot be removed from here
         page.get_by_role("button", name="حذف العملية").click()
         page.get_by_role("button", name="تأكيد الحذف").click()
-        expect(status).to_contain_text("جاي من الميزانية")
+        expect(status).to_contain_text("مرتبطة بحركة في الميزانية")
+        expect(page.locator("table tbody tr")).to_have_count(1)
+        # a plain withdrawal here says where to record one that goes to the budget
+        page.get_by_role("tab", name="سحب").click()
+        expect(page.get_by_text("سجّله من دخل وتوزيع ← من المحفظة", exact=False)).to_be_visible()
+
+        # --- the way back: cash taken out of the portfolio lands in a budget account, in both books at once
+        page.goto(BASE + "/budget")
+        glance = page.locator(".card", has_text="المحفظة الاستثمارية")
+        glance.get_by_role("link", name="اسحب للميزانية").click()
+        expect(page).to_have_url(re.compile(r"/budget/income\?source=portfolio$"))
+        form = page.locator(".card", has_text="تسجيل دخل")
+        expect(form).to_contain_text("الكاش المتاح في المحفظة دلوقتي")
+        expect(form).to_contain_text("4,050")
+        form.get_by_label("اتحوّل على").select_option(label="بنك تجريبي")
+        # more than the cash there is: refused on the screen, with the way out
+        form.get_by_label("المبلغ بالجنيه").fill("99999")
+        expect(form).to_contain_text("بيع الأصل الأول")
+        expect(form.get_by_role("button", name="اسحب للميزانية")).to_be_disabled()
+        shot(page, "b08c-withdraw-form")
+        form.get_by_label("المبلغ بالجنيه").fill("500")
+        form.get_by_role("button", name="اسحب للميزانية").click()
+        expect(status).to_contain_text("اتسحب 500 جنيه من المحفظة")
+        page.goto(BASE + "/budget")
+        expect(page.locator(".budget-entry", has_text="سحب من المحفظة")).to_have_count(1)
+        glance = page.locator(".card", has_text="المحفظة الاستثمارية")
+        expect(glance).to_contain_text("3,550")
+        expect(glance).to_contain_text("آخر سحب للميزانية")
+        expect(glance).to_contain_text("الربط متطابق")
+        # and taking cash back does not change it either
+        expect(page.locator(".card", has_text="صافي الثروة")).to_contain_text("4,900")
+        shot(page, "b08d-overview-withdrawn")
+        # the portfolio shows the withdrawal as the budget's, and will not delete it from there
+        page.get_by_role("link", name="الاستثمار", exact=True).click()
+        expect(page.get_by_role("heading", name="لوحة المحفظة", level=1)).to_be_visible()
+        page.get_by_label("الدفتر").select_option("real")
+        page.get_by_role("link", name="العمليات").first.click()
+        expect(page.locator("table tbody tr")).to_have_count(2)
+        back_row = page.locator("table tbody tr", has_text="إلى الميزانية")
+        expect(back_row.get_by_role("link", name=re.compile("سحب للميزانية"))).to_be_visible()
+        back_row.get_by_role("button", name="حذف العملية").click()
+        page.get_by_role("button", name="تأكيد الحذف").click()
+        expect(status).to_contain_text("مرتبطة بحركة في الميزانية")
+        expect(page.locator("table tbody tr")).to_have_count(2)
+
+        # --- a deposit that claims to come from the budget, with no transfer behind it, is flagged on both sides
+        page.get_by_role("tab", name="إيداع").click()
+        page.get_by_label("المبلغ بالجنيه").fill("123")
+        page.get_by_label("ملاحظة").fill("من الميزانية")
+        page.get_by_role("button", name="تسجيل إيداع").click()
+        expect(page.locator("table tbody tr")).to_have_count(3)
+        page.goto(BASE + "/")
+        expect(page.get_by_text("الميزانية والمحفظة مش متطابقين")).to_be_visible()
+        expect(page.get_by_text("مكتوب إنه من الميزانية")).to_be_visible()
+        shot(page, "b08e-link-mismatch")
+        page.goto(BASE + "/budget")
+        expect(page.get_by_text("الميزانية والمحفظة مش متطابقين")).to_be_visible()
+        expect(page.locator(".card", has_text="المحفظة الاستثمارية")).to_contain_text("مش متطابقة")
+        page.get_by_role("link", name="الاستثمار", exact=True).click()
+        page.get_by_role("link", name="العمليات").first.click()
+        stray = page.locator("table tbody tr", has_text="123.00")
+        stray.get_by_role("button", name="حذف العملية").click()
+        page.get_by_role("button", name="تأكيد الحذف").click()
+        expect(page.locator("table tbody tr")).to_have_count(2)
+        page.goto(BASE + "/budget")
+        expect(page.locator(".card", has_text="المحفظة الاستثمارية")).to_contain_text("الربط متطابق")
+        expect(page.get_by_text("الميزانية والمحفظة مش متطابقين")).to_have_count(0)
+
+        # --- removing the budget's line takes the portfolio's withdrawal with it
+        page.goto(BASE + "/budget")
+        taken = page.locator(".budget-entry", has_text="سحب من المحفظة")
+        taken.get_by_role("button", name="حذف الحركة").click()
+        taken.get_by_role("button", name=re.compile("تأكيد الحذف")).click()
+        expect(status).to_contain_text("اتحذفت الحركة")
+        expect(page.locator(".budget-entry", has_text="سحب من المحفظة")).to_have_count(0)
+        page.get_by_role("link", name="الاستثمار", exact=True).click()
+        page.get_by_role("link", name="العمليات").first.click()
         expect(page.locator("table tbody tr")).to_have_count(1)
 
         # --- undoing the close is refused once its money was invested; removing the transfer frees it
@@ -253,6 +335,65 @@ def main():
         expect(page.get_by_text("مفيش عمليات")).to_be_visible()
         page.get_by_label("الدفتر").select_option("paper")
 
+        # --- goals: the emergency fund closes the stock buckets until it is full; an empty field turns it off
+        def gates():
+            data = page.request.get(BASE + "/api/state?book=real").json()
+            return {key: bool((b.get("gate") or {}).get("closed")) for key, b in data["config"]["buckets"].items()}, data["config"]["buckets"]
+
+        before, _ = gates()
+        page.goto(BASE + "/budget")
+        expect(page.get_by_role("link", name="حدّد الهدف")).to_be_visible()
+        page.goto(BASE + "/budget/setup")
+        goals = page.locator(".card", has_text="الأهداف")
+        goals.get_by_label(re.compile("صندوق الطوارئ")).fill("3")
+        goals.get_by_label(re.compile("نسبة الاستثمار")).fill("20")
+        goals.get_by_role("button", name="احفظ الأهداف").click()
+        expect(status).to_contain_text("الأسهم مقفولة")
+        page.goto(BASE + "/budget")
+        fund = page.locator(".card", has_text="هدفه 3 شهور")
+        expect(fund).to_contain_text("ناقص")
+        expect(fund).to_contain_text("الأسهم مقفولة")
+        expect(fund.get_by_role("progressbar")).to_be_visible()
+        shot(page, "b08f-emergency")
+        on, buckets = gates()
+        if not (on.get("index") and on.get("active")):
+            problems.append(f"emergency gate did not close the stock buckets: {on}")
+        if "صندوق الطوارئ" not in (buckets["active"].get("gate") or {}).get("reason", ""):
+            problems.append("emergency gate has no reason on the active bucket")
+        if "صندوق الطوارئ" not in (buckets["index"].get("gate") or {}).get("reason", ""):
+            problems.append("emergency gate dropped nothing onto the index bucket's own reason")
+        for key, closed in on.items():
+            if key not in ("index", "active") and closed != before[key]:
+                problems.append(f"emergency gate touched a non-stock bucket: {key}")
+        paper = page.request.get(BASE + "/api/state?book=paper").json()["config"]["buckets"]
+        if (paper["active"].get("gate") or {}).get("closed"):
+            problems.append("emergency gate leaked into the paper book")
+        # the goals page shows what was saved
+        page.goto(BASE + "/budget/setup")
+        expect(page.locator(".card", has_text="الأهداف").get_by_label(re.compile("صندوق الطوارئ"))).to_have_value("3")
+        expect(page.locator(".card", has_text="الأهداف").get_by_label(re.compile("نسبة الاستثمار"))).to_have_value("20")
+        # an out-of-range number never leaves the form
+        goals = page.locator(".card", has_text="الأهداف")
+        target = goals.get_by_label(re.compile("نسبة الاستثمار"))
+        target.fill("150")
+        if not target.evaluate("e => e.validity.rangeOverflow"):
+            problems.append("the investment target accepts more than 100%")
+        # and the server refuses it too, with the reason
+        refused = page.request.post(BASE + "/api/budget", data={"op": "goals_save", "emergency_months": "3", "invest_target": "150", "op_id": "e2e-range"})
+        if refused.status != 400 or "نسبة الاستثمار المستهدفة" not in refused.text():
+            problems.append(f"goals_save accepted 150%: {refused.status} {refused.text()[:120]}")
+        # empty fields turn both goals off and the gate opens again
+        goals.get_by_label(re.compile("صندوق الطوارئ")).fill("")
+        goals.get_by_label(re.compile("نسبة الاستثمار")).fill("")
+        goals.get_by_role("button", name="احفظ الأهداف").click()
+        expect(status).to_contain_text("اتحفظت الأهداف")
+        off, _ = gates()
+        if off.get("active"):
+            problems.append("turning the emergency goal off left the active bucket closed")
+        page.goto(BASE + "/budget")
+        expect(page.locator(".card", has_text="هدفه")).to_have_count(0)
+        expect(page.locator(".card", has_text="صندوق الطوارئ")).to_have_count(0)
+
         # --- a category with no fixed amount: spending just adds up on it, with nothing to confirm
         page.goto(BASE + "/budget/setup")
         add_category = page.locator("form.budget-add").nth(1)
@@ -266,9 +407,10 @@ def main():
         amount.fill("100")
         page.get_by_role("group", name="الفئة").get_by_role("button", name=re.compile("مشتريات")).click()
         page.get_by_role("group", name="اتدفع من").get_by_role("button", name="بنك تجريبي").click()
-        expect(page.get_by_role("note")).to_have_count(0)
+        # nothing to confirm: the only note is the one saying the spending just adds up
+        expect(page.get_by_role("note")).to_have_count(1)
         expect(page.get_by_label("الناقص يتغطى من")).to_have_count(0)
-        expect(page.get_by_text("فئة مفتوحة: المصروف بيتجمع عليها")).to_be_visible()
+        expect(page.get_by_role("note")).to_contain_text("فئة مفتوحة: المصروف بيتجمع عليها")
         shot(page, "b04b-spend-open")
         page.get_by_role("button", name="سجّل المصروف").click()
         expect(page.get_by_role("alertdialog")).to_have_count(0)

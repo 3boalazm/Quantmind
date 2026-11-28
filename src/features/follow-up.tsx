@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CalendarClock, Check, CheckCheck, ChevronDown, ClipboardCheck, Eye, History, TriangleAlert, Undo2 } from "lucide-react";
 import { MAX_NEXT_DAYS, nextDue, pending, type ReviewResult, type ReviewState, type ReviewStatus, type ReviewsView } from "@/lib/followup";
+import { CommitmentsNotice } from "@/features/link-cards";
 import { formatDate } from "@/lib/format";
 import { useReviews } from "@/state/reviews";
 import { Badge, Bubble, Button, Card, CardHead, Empty, Field, Input, Notice, PageHead, StatCard, Textarea, cx } from "@/ui";
@@ -56,6 +57,7 @@ export function FollowUpScreen() {
         title="المتابعة"
         subtitle="كل فرصة استثمارية ليها بنود مراجعة بدورية خاصة بيها. لما ميعاد بند ييجي بيظهر هنا وفي اللوحة، وانت بتراجعه وتسجّل النتيجة، والموعد الجاي بيتحسب منها."
       />
+      <CommitmentsNotice standalone />
       {error && !data ? (
         <Card>
           <Empty

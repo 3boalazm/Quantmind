@@ -1,5 +1,6 @@
 import "server-only";
 import type { Account, AccountKind, BudgetState, Category, CategoryKind, Entry, EntryType, NewEntry } from "@/lib/budget";
+import type { LinkedRow } from "@/lib/link";
 import type { Queryable } from "./db";
 import { readSetting, writeSetting } from "./db";
 
@@ -7,6 +8,10 @@ export const BUDGET_KEY = "budget";
 
 export interface BudgetSettings {
   payday?: number;
+  /** Months of spending the emergency fund must cover before stocks are bought; 0 or missing turns the gate off. */
+  emergency_months?: number;
+  /** The share of income, in percent, the person wants to invest each month; missing means no target. */
+  invest_target?: number;
 }
 
 export async function readBudgetSettings(q: Queryable): Promise<BudgetSettings> {
@@ -167,22 +172,41 @@ export async function ledgerIdOfOp(q: Queryable, book: string, opId: string): Pr
   return rows.length ? Number(rows[0].id) : null;
 }
 
-/** True when this portfolio row was created by a transfer from the budget. */
+/** The budget lines that cross to or from the portfolio: the transfer out and the withdrawal back. */
+const CROSSING = "(e.type = 'invest' OR (e.type = 'income' AND e.source = 'portfolio'))";
+
+/** True when this portfolio row was written together with a budget line (a transfer or a withdrawal). */
 export async function ledgerRowFromBudget(q: Queryable, book: string, id: number): Promise<boolean> {
   const { rows } = await q.query(
-    `SELECT 1 FROM ledger l JOIN budget_entries e ON e.op_id = l.op_id AND e.type = 'invest'
+    `SELECT 1 FROM ledger l JOIN budget_entries e ON e.op_id = l.op_id AND ${CROSSING}
       WHERE l.book = $1 AND l.id = $2 LIMIT 1`,
     [book, id],
   );
   return rows.length > 0;
 }
 
-/** Portfolio rows that a transfer from the budget created, with the day of the transfer. */
-export async function transfersToPortfolio(q: Queryable, book: string): Promise<Array<{ ledger_id: number; day: string }>> {
-  const { rows } = await q.query<{ id: string; day: string }>(
-    `SELECT l.id, e.day FROM ledger l JOIN budget_entries e ON e.op_id = l.op_id AND e.type = 'invest'
+export interface CrossingRow {
+  ledger_id: number;
+  day: string;
+  /** `to_portfolio` is a transfer out of the budget; `from_portfolio` is a withdrawal back into it. */
+  kind: "to_portfolio" | "from_portfolio";
+}
+
+/** Portfolio rows that were written together with a budget line, with the day of that line. */
+export async function transfersToPortfolio(q: Queryable, book: string): Promise<CrossingRow[]> {
+  const { rows } = await q.query<{ id: string; day: string; type: string }>(
+    `SELECT l.id, e.day, e.type FROM ledger l JOIN budget_entries e ON e.op_id = l.op_id AND ${CROSSING}
       WHERE l.book = $1 ORDER BY l.id`,
     [book],
   );
-  return rows.map((r) => ({ ledger_id: Number(r.id), day: r.day }));
+  return rows.map((r) => ({ ledger_id: Number(r.id), day: r.day, kind: r.type === "invest" ? "to_portfolio" : "from_portfolio" }));
+}
+
+/** Every deposit and withdrawal of a book, as the check compares them with the budget's lines. */
+export async function readLinkedRows(q: Queryable, book: string): Promise<LinkedRow[]> {
+  const { rows } = await q.query<{ id: string; day: string; type: string; amount: number; note: string; op_id: string | null }>(
+    "SELECT id, day, type, amount, note, op_id FROM ledger WHERE book = $1 AND type IN ('deposit', 'withdraw') ORDER BY day, id",
+    [book],
+  );
+  return rows.map((r) => ({ id: Number(r.id), date: r.day, type: r.type, amount: r.amount, note: r.note, op: r.op_id }));
 }
