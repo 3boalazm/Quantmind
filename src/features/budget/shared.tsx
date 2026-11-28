@@ -101,7 +101,7 @@ export function names(data: BudgetView) {
   };
 }
 
-const SOURCE_LABEL: Record<string, string> = { salary: "مرتب", extra: "دخل إضافي", opening: "رصيد افتتاحي", reconcile: "زيادة عن المسجل" };
+const SOURCE_LABEL: Record<string, string> = { salary: "مرتب", extra: "دخل إضافي", opening: "رصيد افتتاحي", reconcile: "زيادة عن المسجل", portfolio: "سحب من المحفظة" };
 
 export interface EntryText {
   title: string;
@@ -116,6 +116,7 @@ export interface EntryText {
 export function describe(entry: Entry, name: ReturnType<typeof names>): EntryText {
   switch (entry.type) {
     case "income":
+      if (entry.source === "portfolio") return { label: "سحب", tone: "lime", sign: 1, title: "سحب من المحفظة", detail: `دخل ${name.account(entry.account)} · مستني التوزيع` };
       return { label: "دخل", tone: "mint", sign: 1, title: SOURCE_LABEL[entry.source] ?? "دخل", detail: `دخل ${name.account(entry.account)}` };
     case "allocate":
       return { label: "توزيع", tone: "sky", sign: 0, title: name.category(entry.to_category), detail: "من المبلغ المستني التوزيع" };

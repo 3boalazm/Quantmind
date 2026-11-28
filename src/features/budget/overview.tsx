@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ArrowLeftRight, CalendarCheck, Check, Coins, HandCoins, Hourglass, Landmark, Receipt, Scale, Trash2, Wallet, X } from "lucide-react";
 import { isOpen, type BudgetView, type Entry } from "@/lib/budget";
 import { egp, egp2, signedEgp } from "@/lib/format";
-import { PortfolioGlanceCard } from "@/features/link-cards";
+import { LinkCheckNotice, PortfolioGlanceCard } from "@/features/link-cards";
 import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Badge, Button, Card, CardHead, Empty, Field, IconButton, Input, Notice, PageHead, Progress, Select, StatCard, Switch, cx } from "@/ui";
 import { D, N } from "@/ui/text";
@@ -50,6 +50,8 @@ function Overview({ data, budget }: { data: BudgetView; budget: BudgetHandle }) 
           </Notice>
         </div>
       ) : null}
+
+      <LinkCheckNotice />
 
       <StatCard
         className="span-3"

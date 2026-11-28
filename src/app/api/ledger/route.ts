@@ -73,8 +73,8 @@ export async function DELETE(request: Request) {
     if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, "رقم العملية غير صالح.");
     await withBook(book, async (q) => {
       if (await ledgerRowFromBudget(q, book, id)) {
-        // Deleting it here would leave the budget saying the money went to a portfolio that never got it.
-        throw new HttpError(400, "الإيداع ده جاي من الميزانية. احذفه من سجل الميزانية علشان الرصيدين يفضلوا متطابقين.");
+        // Deleting it here would leave the budget saying the money moved when the portfolio says it did not.
+        throw new HttpError(400, "الحركة دي مرتبطة بحركة في الميزانية (تحويل أو سحب). احذفها من سجل الميزانية علشان الرصيدين يفضلوا متطابقين.");
       }
       const state = await loadState(q, book);
       ops.checkRemoval(state.ledger, id);

@@ -20,7 +20,7 @@ import {
 import { AlertIcon, ALERT_LABEL, ALERT_TONE, BUCKET_TONE, BucketIcon } from "@/features/shared";
 import { AddAmount } from "@/features/add-amount";
 import { ReviewsCard } from "@/features/follow-up";
-import { BudgetReadyCard } from "@/features/link-cards";
+import { BudgetReadyCard, LinkCheckNotice } from "@/features/link-cards";
 import type { LedgerRow, Summary } from "@/lib/engine";
 import { egp, formatDate, pct, signedEgp, signedPct } from "@/lib/format";
 import { BOOK_LABEL } from "@/lib/types";
@@ -123,6 +123,7 @@ export function Dashboard() {
       />
 
       <div className="bento">
+        <LinkCheckNotice />
         <BudgetReadyCard />
         {/* hero */}
         <Card className="hero hero--plain span-7">

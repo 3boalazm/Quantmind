@@ -1,26 +1,30 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Banknote, Hourglass } from "lucide-react";
 import { planSalary, type BudgetView, type IncomeSource } from "@/lib/budget";
 import { egp, egp2 } from "@/lib/format";
 import { useBudget, type BudgetHandle } from "@/state/budget";
+import { useLink } from "@/state/link";
 import { Badge, Button, Card, CardHead, Empty, Field, Input, Notice, PageHead, Select, Switch, Tabs } from "@/ui";
 import { N } from "@/ui/text";
 import { BudgetGate, BudgetNav, KIND_LABEL, KIND_TONE } from "./shared";
 
-type Source = Extract<IncomeSource, "salary" | "extra" | "opening">;
+type Source = Extract<IncomeSource, "salary" | "extra" | "opening" | "portfolio">;
 
 const SOURCES: Array<{ value: Source; label: string }> = [
   { value: "salary", label: "المرتب" },
   { value: "extra", label: "دخل إضافي" },
   { value: "opening", label: "رصيد افتتاحي" },
+  { value: "portfolio", label: "من المحفظة" },
 ];
 
 const HELP: Record<Source, string> = {
   salary: "بيتوزّع على الفئات بمبالغها الثابتة، واللي يزيد بيستنى توزيعك.",
   extra: "شغل حر، مكافأة، أي دخل غير المرتب. بيستنى لحد ما تقرر يروح فين.",
   opening: "الفلوس اللي معاك دلوقتي قبل ما تبدأ. سجّل رصيد كل حساب مرة واحدة، وبعدين وزّعه.",
+  portfolio:
+    "كاش بتسحبه من المحفظة الحقيقية: بينزل من الدفتر هناك ويدخل حسابك هنا مستني التوزيع. مش دخل جديد، فمش بيتحسب في دخل الشهر ولا في نسبة الاستثمار.",
 };
 
 export function BudgetIncome() {
@@ -60,8 +64,16 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
   const [distribute, setDistribute] = useState(true);
   const [fundBuffer, setFundBuffer] = useState(true);
   const [busy, setBusy] = useState(false);
+  const link = useLink();
+
+  // The portfolio card sends people here with the withdrawal already picked.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("source") === "portfolio") setSource("portfolio");
+  }, []);
 
   const value = Number(amount) || 0;
+  const cash = link.data?.portfolio.place.cash ?? null;
+  const overCash = source === "portfolio" && cash !== null && value > cash + 0.005;
   const hasBuffer = data.categories.some((c) => !c.archived && c.kind === "buffer" && c.monthly > 0);
   const plan = useMemo(() => planSalary(data.categories, value, fundBuffer), [data.categories, fundBuffer, value]);
   const nameOf = (id: number) => data.categories.find((c) => c.id === id);
@@ -71,11 +83,15 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    const done = await budget.post({ op: "income", date, amount, account, source, note, distribute: source === "salary" ? distribute : undefined, fund_buffer: fundBuffer });
+    const done =
+      source === "portfolio"
+        ? await budget.post({ op: "from_portfolio", date, amount, account, note })
+        : await budget.post({ op: "income", date, amount, account, source, note, distribute: source === "salary" ? distribute : undefined, fund_buffer: fundBuffer });
     setBusy(false);
     if (done) {
       setAmount("");
       setNote("");
+      if (source === "portfolio") void link.reload();
     }
   };
 
@@ -87,7 +103,7 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
         <Field label="المبلغ بالجنيه">
           <Input type="number" inputMode="decimal" dir="ltr" required min="0.01" step="0.01" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} />
         </Field>
-        <Field label="دخل على">
+        <Field label={source === "portfolio" ? "اتحوّل على" : "دخل على"}>
           <Select required value={account} onChange={(event) => setAccount(event.target.value)}>
             <option value="">اختار الحساب</option>
             {accounts.map((a) => (
@@ -103,6 +119,19 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
         <Field label="ملاحظة" optional="اختياري">
           <Input maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
+
+        {source === "portfolio" ? (
+          <div className="full stack">
+            <span className="t-small t-muted">
+              الكاش المتاح في المحفظة دلوقتي: {cash === null ? "…" : <N>{egp2(cash)}</N>} جنيه
+            </span>
+            {overCash ? (
+              <Notice>
+                المبلغ أكبر من الكاش المتاح. لو عايز تسحب أكتر، بيع الأصل الأول من «العمليات»: البيع بيحوّله لكاش جوه المحفظة بس، والسحب هو اللي بينقله هنا.
+              </Notice>
+            ) : null}
+          </div>
+        ) : null}
 
         {source === "salary" ? (
           <>
@@ -153,8 +182,8 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
           <span className="t-small t-muted">
             مستني التوزيع دلوقتي: <N>{egp2(data.balances.unallocated)}</N> جنيه
           </span>
-          <Button type="submit" variant="ink" disabled={busy}>
-            {busy ? "جاري الحفظ…" : source === "salary" ? "سجّل المرتب" : "سجّل الدخل"}
+          <Button type="submit" variant="ink" disabled={busy || overCash}>
+            {busy ? "جاري الحفظ…" : source === "salary" ? "سجّل المرتب" : source === "portfolio" ? "اسحب للميزانية" : "سجّل الدخل"}
           </Button>
         </div>
       </form>

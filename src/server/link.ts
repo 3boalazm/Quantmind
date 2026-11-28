@@ -1,8 +1,8 @@
 import "server-only";
 import * as budget from "@/lib/budget";
 import { valuation } from "@/lib/engine";
-import { transferred, type LinkView } from "@/lib/link";
-import { loadBudget, readBudgetSettings, readCloses } from "./budget";
+import { checkLink, placeOf, transferred, withdrawn, type LinkView } from "@/lib/link";
+import { loadBudget, readBudgetSettings, readCloses, readLinkedRows } from "./budget";
 import { today } from "./config";
 import type { Queryable } from "./db";
 import { loadState } from "./state";
@@ -41,7 +41,10 @@ export async function readLink(q: Queryable): Promise<LinkView> {
       wallet: val.wallet,
       contributions: val.contributions,
       planned: portfolio.config.monthly_contribution,
+      place: placeOf(val.total, val.wallet),
       transferred: transferred(state.entries, payday, now),
+      withdrawn: withdrawn(state.entries, payday, now),
     },
+    check: checkLink(state.entries, await readLinkedRows(q, LINKED_BOOK)),
   };
 }

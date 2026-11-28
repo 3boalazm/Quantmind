@@ -1,5 +1,6 @@
 import * as budget from "@/lib/budget";
 import type { AccountKind, BudgetState, CategoryKind } from "@/lib/budget";
+import { NOTE_FROM_BUDGET, NOTE_TO_BUDGET } from "@/lib/link";
 import * as ops from "@/lib/ops";
 import { OpError } from "@/lib/ops";
 import { body, dayOf, guard, handle, HttpError, ok } from "@/server/api";
@@ -134,10 +135,28 @@ export async function POST(request: Request) {
           // The same amount leaves the budget and arrives in the portfolio, or neither happens.
           await lockBook(q, BOOK);
           const portfolio = await loadState(q, BOOK);
-          const deposit = ops.deposit(portfolio, day, result.entries[0].amount, "من الميزانية");
+          const deposit = ops.deposit(portfolio, day, result.entries[0].amount, NOTE_FROM_BUDGET);
           if (deposit.ledger) {
             ops.checkAddition(portfolio.ledger, deposit.ledger);
             await insertLedger(q, BOOK, deposit.ledger, opId);
+          }
+          await insertEntries(q, result.entries, opId);
+          return result.message;
+        }
+        case "from_portfolio": {
+          const day = dayOf(data.date);
+          const result = budget.fromPortfolio(state, day, data);
+          budget.assertOpen(day, closedThrough);
+          if (!(await claimOp(q, opId))) return "السحب ده اتسجل قبل كده ومااتكررش.";
+          // The cash leaves the portfolio and arrives in the budget, or neither happens. Only cash that
+          // is already in the portfolio can be taken: an asset has to be sold first, and the sale
+          // itself only turns it into cash there.
+          await lockBook(q, BOOK);
+          const portfolio = await loadState(q, BOOK);
+          const withdrawal = ops.withdraw(portfolio, day, result.entries[0].amount, NOTE_TO_BUDGET);
+          if (withdrawal.ledger) {
+            ops.checkAddition(portfolio.ledger, withdrawal.ledger);
+            await insertLedger(q, BOOK, withdrawal.ledger, opId);
           }
           await insertEntries(q, result.entries, opId);
           return result.message;
@@ -176,11 +195,12 @@ export async function POST(request: Request) {
           const id = idOrNull(data.id);
           if (id === null) throw new HttpError(400, "رقم الحركة غير صالح.");
           const rows = budget.checkRemoval(state, id, closedThrough);
-          const invested = rows.find((e) => e.type === "invest");
+          const crossing = rows.find((e) => budget.crossesToPortfolio(e));
           return once(async () => {
-            if (invested?.op) {
+            if (crossing?.op) {
+              // A transfer or a withdrawal takes its portfolio row with it, so the two sides stay equal.
               await lockBook(q, BOOK);
-              const ledgerId = await ledgerIdOfOp(q, BOOK, invested.op);
+              const ledgerId = await ledgerIdOfOp(q, BOOK, crossing.op);
               if (ledgerId !== null) {
                 const portfolio = await loadState(q, BOOK);
                 ops.checkRemoval(portfolio.ledger, ledgerId);

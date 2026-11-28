@@ -358,6 +358,54 @@ describe("investing", () => {
   });
 });
 
+describe("taking cash back from the portfolio", () => {
+  it("lands in the chosen account and waits to be distributed, like extra income", () => {
+    const b = book();
+    b.run(budget.income(b.state, "2026-11-25", { amount: 6500, account: BANK, source: "salary" }));
+    const before = b.now();
+    const result = b.run(budget.fromPortfolio(b.state, "2026-11-28", { amount: 1500, account: BANK }));
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0]).toMatchObject({ type: "income", source: "portfolio", amount: 1500, account: BANK, note: "سحب من المحفظة" });
+    const after = b.now();
+    expect(after.accounts[BANK]).toBe(budget.round2((before.accounts[BANK] ?? 0) + 1500));
+    expect(after.unallocated).toBe(budget.round2(before.unallocated + 1500));
+    expectBalanced(after);
+  });
+
+  it("can be distributed to categories afterwards, but not removed once it was", () => {
+    const b = book();
+    b.run(budget.fromPortfolio(b.state, "2026-11-28", { amount: 1000, account: BANK }));
+    b.run(budget.allocate(b.state, "2026-11-28", [{ category: FOOD, amount: 400 }]));
+    expect(() => budget.checkRemoval(b.state, b.state.entries[0].id as number)).toThrow(OpError);
+  });
+
+  it("is not earnings: it stays out of the month's income and of the investment rate", () => {
+    const b = book();
+    b.run(budget.income(b.state, "2026-11-25", { amount: 6500, account: BANK, source: "salary" }));
+    b.run(budget.fromPortfolio(b.state, "2026-11-28", { amount: 3000, account: BANK }));
+    const report = budget.cycleReport(categories, b.state.entries, { start: "2026-11-25", end: "2026-12-24" });
+    expect(report.income).toEqual({ salary: 6500, extra: 0, other: 0, portfolio: 3000, total: 6500 });
+    expect(report.invest_rate).toBeCloseTo(1600 / 6500, 5);
+  });
+
+  it("asks for a valid amount and an account that exists", () => {
+    const b = book();
+    expect(() => budget.fromPortfolio(b.state, "2026-11-28", { amount: 0, account: BANK })).toThrow(OpError);
+    expect(() => budget.fromPortfolio(b.state, "2026-11-28", { amount: 100, account: 99 })).toThrow(OpError);
+  });
+
+  it("is recognised, with the transfer out, as a line that crosses to the portfolio", () => {
+    const b = book();
+    b.run(budget.income(b.state, "2026-11-25", { amount: 6500, account: BANK, source: "salary" }));
+    const out = b.run(budget.invest(b.state, "2026-11-26", { account: BANK })).entries[0];
+    const back = b.run(budget.fromPortfolio(b.state, "2026-11-28", { amount: 200, account: CASH })).entries[0];
+    const salary = b.state.entries[0];
+    expect(budget.crossesToPortfolio(out)).toBe(true);
+    expect(budget.crossesToPortfolio(back)).toBe(true);
+    expect(budget.crossesToPortfolio(salary)).toBe(false);
+  });
+});
+
 describe("reports", () => {
   it("shows spending against the allocation, incidentals, loans and the investment rate", () => {
     const b = book();
@@ -370,7 +418,7 @@ describe("reports", () => {
     b.store(budget.planClose(categories, b.state.entries, cycle).entries);
 
     const report = budget.cycleReport(categories, b.state.entries, cycle);
-    expect(report.income).toEqual({ salary: 6500, extra: 1500, other: 0, total: 8000 });
+    expect(report.income).toEqual({ salary: 6500, extra: 1500, other: 0, portfolio: 0, total: 8000 });
     expect(report.spent).toBe(4000);
     expect(report.incidental).toEqual({ total: 1400, count: 1 });
     expect(report.loans).toEqual([{ date: "2026-11-05", lender: FUN, borrower: CAR, amount: 400 }]);
