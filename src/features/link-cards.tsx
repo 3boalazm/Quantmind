@@ -307,7 +307,14 @@ export function NetWorthCard({ data }: { data: LinkView }) {
           </div>
         </div>
       </div>
-      {series.length > 1 ? <PillBars data={netWorthBars(series)} hot={series.length - 1} /> : null}
+      {series.length > 1 ? (
+        <div
+          role="img"
+          aria-label={`صافي الثروة شهر بشهر: ${series.map((p) => `${monthLabel(p.month)} ${egp(p.total)} جنيه`).join("، ")}`}
+        >
+          <PillBars data={netWorthBars(series)} hot={series.length - 1} />
+        </div>
+      ) : null}
       <span className="t-small t-muted">العمود الفاتح الإجمالي، والغامق نصيب المحفظة منه.</span>
     </Card>
   );
@@ -320,7 +327,7 @@ export function EmergencyCard({ data }: { data: LinkView }) {
     if (!data.budget.ready) return null;
     return (
       <div className="span-5">
-        <Notice icon={<LifeBuoy />}>
+        <Notice icon={<LifeBuoy aria-hidden />}>
           <b>صندوق الطوارئ</b>
           <span className="t-small">
             حدّد كام شهر مصروف لازم يتغطوا قبل ما تشتري أسهم، والأسهم بتستنى في النقد لحد ما الصندوق يكتمل.
@@ -368,7 +375,7 @@ export function CommitmentsList({ data }: { data: LinkView }) {
   return (
     <div className="stack">
       {lowRate ? (
-        <Notice icon={<Bell />}>
+        <Notice icon={<Bell aria-hidden />}>
           <b>نسبة الاستثمار تحت هدفك</b>
           <span>
             هدفك <N>{lowRate.target}</N>% من الدخل، وآخر {lowRate.months.length} شهور اتقفلوا على{" "}
@@ -386,7 +393,7 @@ export function CommitmentsList({ data }: { data: LinkView }) {
         </Notice>
       ) : null}
       {waiting ? (
-        <Notice icon={<Bell />}>
+        <Notice icon={<Bell aria-hidden />}>
           <b>فلوس جاهزة للاستثمار مستنية</b>
           <span>
             <N>{egp(waiting.amount)}</N> جنيه في فئة الاستثمار من <D>{formatDate(waiting.since)}</D> (بقالهم <N>{waiting.days}</N> يوم) ولسه ماتحولوش للمحفظة.

@@ -118,6 +118,11 @@ function Goals({ budget }: { budget: BudgetHandle }) {
     return (
       <Card className="span-12">
         <CardHead title="الأهداف" hint={link.error ?? "جاري التحميل…"} />
+        {link.error ? (
+          <Button variant="soft" onClick={() => void link.reload()}>
+            حاول تاني
+          </Button>
+        ) : null}
       </Card>
     );
   }
@@ -141,12 +146,12 @@ function Goals({ budget }: { budget: BudgetHandle }) {
       <CardHead title="الأهداف" hint="صندوق الطوارئ بيقفل شراء الأسهم لحد ما يكتمل، والنسبة المستهدفة بتنبّهك لما الاستثمار يقل عنها." />
       <form className="stack" onSubmit={submit}>
         <div className="row row--wrap">
-        <Field label="صندوق الطوارئ (شهور مصروف)">
-          <Input type="number" inputMode="decimal" dir="ltr" min="0" max="24" step="0.5" placeholder="مقفول" value={monthsValue} onChange={(event) => setMonths(event.target.value)} />
-        </Field>
-        <Field label="نسبة الاستثمار المستهدفة (% من الدخل)">
-          <Input type="number" inputMode="decimal" dir="ltr" min="0" max="100" step="1" placeholder="من غير هدف" value={targetValue} onChange={(event) => setTarget(event.target.value)} />
-        </Field>
+          <Field label="صندوق الطوارئ (شهور مصروف)">
+            <Input type="number" inputMode="decimal" dir="ltr" min="0" max="24" step="0.5" placeholder="مقفول" value={monthsValue} onChange={(event) => setMonths(event.target.value)} />
+          </Field>
+          <Field label="نسبة الاستثمار المستهدفة (% من الدخل)">
+            <Input type="number" inputMode="decimal" dir="ltr" min="0" max="100" step="1" placeholder="من غير هدف" value={targetValue} onChange={(event) => setTarget(event.target.value)} />
+          </Field>
         </div>
         <p className="t-small t-muted">الصندوق = رصيد فئات «احتياطي». الهدف = الشهور دي × متوسط مصروفك الفعلي. سيبه فاضي علشان البوابة تفضل مفتوحة.</p>
         <Button type="submit" variant="ink" disabled={busy || !dirty}>
