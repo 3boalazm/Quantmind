@@ -176,3 +176,13 @@ export async function ledgerRowFromBudget(q: Queryable, book: string, id: number
   );
   return rows.length > 0;
 }
+
+/** Portfolio rows that a transfer from the budget created, with the day of the transfer. */
+export async function transfersToPortfolio(q: Queryable, book: string): Promise<Array<{ ledger_id: number; day: string }>> {
+  const { rows } = await q.query<{ id: string; day: string }>(
+    `SELECT l.id, e.day FROM ledger l JOIN budget_entries e ON e.op_id = l.op_id AND e.type = 'invest'
+      WHERE l.book = $1 ORDER BY l.id`,
+    [book],
+  );
+  return rows.map((r) => ({ ledger_id: Number(r.id), day: r.day }));
+}

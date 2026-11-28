@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Check, Trash2, X } from "lucide-react";
+import { cycleLabel } from "@/features/budget/shared";
 import { OP_LABEL, OP_TONE } from "@/features/shared";
 import type { LedgerRow } from "@/lib/engine";
 import { egp2, formatDate, price as formatPrice, units as formatUnits } from "@/lib/format";
@@ -316,6 +318,11 @@ export function LedgerScreen() {
                           <div>
                             <b>{data.config.instruments[row.instrument]?.name ?? (row.instrument || "—")}</b>
                             {row.note ? <span>{row.note}</span> : null}
+                            {row.id !== undefined && data.budget_links[row.id] ? (
+                              <Link className="t-ok" href={`/budget/close?cycle=${encodeURIComponent(data.budget_links[row.id].cycle.start)}`}>
+                                تقرير دورة <D>{cycleLabel(data.budget_links[row.id].cycle)}</D>
+                              </Link>
+                            ) : null}
                           </div>
                         </div>
                       </td>

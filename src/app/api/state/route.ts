@@ -1,7 +1,10 @@
+import { cycleOf } from "@/lib/budget";
 import { isISODate, summary, valuation } from "@/lib/engine";
 import { bookOf, guard, handle, HttpError, ok } from "@/server/api";
 import { today } from "@/server/config";
+import { readBudgetSettings, transfersToPortfolio } from "@/server/budget";
 import { db } from "@/server/db";
+import { investReady, LINKED_BOOK } from "@/server/link";
 import { loadState } from "@/server/state";
 
 export const runtime = "nodejs";
@@ -21,14 +24,36 @@ export async function GET(request: Request) {
     const asked = addParam === null || addParam === "" ? null : Number(addParam);
     if (asked !== null && (!Number.isFinite(asked) || asked < 0 || asked > 1e9)) throw new HttpError(400, "مبلغ الإضافة غير صالح.");
 
-    const state = await loadState(await db(), book);
+    const q = await db();
+    const state = await loadState(q, book);
     const { config, ledger, prices, priceRows } = state;
-    // No amount asked for: plan the monthly contribution, unless deposited cash is already waiting to be
-    // invested (same threshold as the "idle cash" alert, so leftover pounds from rounding do not count).
+    // No amount asked for: plan what is actually there. Deposited cash already waiting to be invested comes first
+    // (same threshold as the "idle cash" alert, so leftover pounds from rounding do not count). In the real
+    // book, money the budget has ready but has not transferred yet is the next best figure, and the
+    // monthly contribution only stands in when neither exists.
     let add = asked ?? 0;
+    let addSource: "asked" | "wallet" | "budget" | "monthly" = "asked";
     if (asked === null) {
       const now = valuation(config, ledger, prices, asof);
-      add = now.wallet > Math.max(1, 0.01 * now.total) ? 0 : config.monthly_contribution;
+      if (now.wallet > Math.max(1, 0.01 * now.total)) {
+        add = 0;
+        addSource = "wallet";
+      } else {
+        add = config.monthly_contribution;
+        addSource = "monthly";
+        const waiting = book === LINKED_BOOK ? await investReady(q) : 0;
+        if (waiting >= 1) {
+          add = waiting;
+          addSource = "budget";
+        }
+      }
+    }
+
+    // Deposits that came from the budget, with the budget cycle each was made in (a link back to its report).
+    const budgetLinks: Record<number, { date: string; cycle: { start: string; end: string } }> = {};
+    if (book === LINKED_BOOK) {
+      const payday = (await readBudgetSettings(q)).payday ?? 1;
+      for (const row of await transfersToPortfolio(q, book)) budgetLinks[row.ledger_id] = { date: row.day, cycle: cycleOf(payday, row.day) };
     }
 
     const latest = prices.instruments().map((instrument) => {
@@ -46,6 +71,8 @@ export async function GET(request: Request) {
       today: now,
       asof,
       add,
+      add_source: addSource,
+      budget_links: budgetLinks,
       summary: summary(config, ledger, prices, asof, add),
       ledger: [...ledger].reverse(),
       prices: latest.filter(Boolean),
