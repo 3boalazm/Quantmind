@@ -357,9 +357,9 @@ export function Empty({
 }
 
 /** `block` is for a notice that holds a list: squared corners and the icon aligned to the first line. */
-export function Notice({ icon, block, children }: { icon?: ReactNode; block?: boolean; children: ReactNode }) {
+export function Notice({ icon, block, role = "note", children }: { icon?: ReactNode; block?: boolean; role?: "note" | "alert" | "status"; children: ReactNode }) {
   return (
-    <div className={cx("notice", block && "notice--block")} role="note">
+    <div className={cx("notice", block && "notice--block")} role={role}>
       {icon}
       {block ? <div>{children}</div> : <span>{children}</span>}
     </div>

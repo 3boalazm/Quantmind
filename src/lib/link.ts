@@ -8,7 +8,10 @@
  * here is derived from those lines and from the two views, so nothing is stored twice.
  */
 import { cycleOf, round2, type Cycle, type Entry } from "./budget";
+import type { Commitments } from "./commitments";
+import type { EmergencyStatus } from "./emergency";
 import type { ISODate } from "./engine";
+import type { NetWorth } from "./networth";
 
 export interface Transferred {
   /** What was sent to the portfolio in the budget cycle that contains today. */
@@ -51,6 +54,12 @@ export interface LinkView {
   };
   /** Whether the two sides agree about every line that crossed. */
   check: LinkCheck;
+  /** Everything held, once: the budget's accounts plus the portfolio, with a point for each month. */
+  networth: NetWorth;
+  /** The emergency fund against its target; `enabled` is false until a number of months is chosen. */
+  emergency: EmergencyStatus;
+  /** What the budget would remind about today, and the investment target it measured against. */
+  commitments: Commitments & { target: number | null };
 }
 
 /** The lines of one direction, summed per cycle and the latest one. */
