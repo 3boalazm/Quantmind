@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowLeftRight, CalendarCheck, Check, Coins, HandCoins, Hourglass, Landmark, Receipt, Scale, Trash2, Wallet, X } from "lucide-react";
 import { isOpen, type BudgetView, type Entry } from "@/lib/budget";
 import { egp, egp2, signedEgp } from "@/lib/format";
+import { PortfolioGlanceCard } from "@/features/link-cards";
 import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Badge, Button, Card, CardHead, Empty, Field, IconButton, Input, Notice, PageHead, Progress, Select, StatCard, Switch, cx } from "@/ui";
 import { D, N } from "@/ui/text";
@@ -70,6 +71,8 @@ function Overview({ data, budget }: { data: BudgetView; budget: BudgetHandle }) 
         hint={data.invest.ready >= 0.5 ? <Link href="/budget/close">حوّله للمحفظة</Link> : "بيتجمع من فئة الاستثمار وباقي الشهر"}
       />
       <StatCard className="span-3" label="كل الفلوس" value={<N>{egp(total)}</N>} unit="جنيه" icon={<Landmark />} hint="مجموع أماكن الفلوس" />
+
+      <PortfolioGlanceCard />
 
       <Categories data={data} budget={budget} />
       <Accounts data={data} budget={budget} />

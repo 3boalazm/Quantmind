@@ -2,6 +2,7 @@
 
 import { CheckCheck, ClipboardCheck, ListChecks, OctagonAlert, PiggyBank, Stethoscope } from "lucide-react";
 import { AddAmount } from "@/features/add-amount";
+import { PlanFromBudget } from "@/features/link-cards";
 import { BUCKET_TONE, BucketIcon } from "@/features/shared";
 import { egp, egp2, formatDate, pct, price as formatPrice, signedEgp, signedPct, units as formatUnits } from "@/lib/format";
 import { BOOK_LABEL } from "@/lib/types";
@@ -53,6 +54,7 @@ export function PlanScreen() {
           <p className="t-small t-muted">
             رصيد غير موزع <N>{egp(s.wallet)}</N> + إضافة <N>{egp(data.add)}</N>
           </p>
+          {data.add_source === "budget" ? <Badge tone="peach">الإضافة = الجاهز في الميزانية (لسه ماتحولش)</Badge> : null}
           <div className="row row--wrap" style={{ gap: 6 }}>
             <Badge tone="lime">
               المرحلة <N>{s.plan.stage.name}</N>
@@ -145,6 +147,8 @@ export function PlanScreen() {
               </Notice>
             ))}
         </Card>
+
+        {data.book === "real" ? <PlanFromBudget /> : null}
 
         {stages.map((stage) => {
           const current = stage.name === s.stage.name;

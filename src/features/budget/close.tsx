@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarCheck, Coins, Lock, Undo2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarCheck, Lock, Undo2 } from "lucide-react";
 import { isOpen, type BudgetView } from "@/lib/budget";
 import { egp, egp2, pct, signedEgp } from "@/lib/format";
 import { useBudget, type BudgetHandle } from "@/state/budget";
+import { usePortfolio } from "@/state/portfolio-provider";
 import { Badge, Button, Card, CardHead, Empty, Field, Input, Notice, PageHead, Select, cx } from "@/ui";
 import { Gauge } from "@/ui/charts";
 import { D, N } from "@/ui/text";
@@ -13,6 +15,11 @@ import { BudgetGate, BudgetNav, KIND_LABEL, KIND_TONE, cycleLabel, names, shortD
 export function BudgetClose() {
   const [cycle, setCycle] = useState<string | null>(null);
   const budget = useBudget(cycle);
+  // A link from a deposit or from the plan opens that cycle's report.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("cycle");
+    if (wanted && /^\d{4}-\d{2}-\d{2}$/.test(wanted)) setCycle(wanted);
+  }, []);
   return (
     <>
       <PageHead
@@ -182,7 +189,8 @@ function InvestPanel({ data, budget }: { data: BudgetView; budget: BudgetHandle 
   const [amount, setAmount] = useState("");
   const [account, setAccount] = useState(accounts.length === 1 ? String(accounts[0].id) : "");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const router = useRouter();
+  const app = usePortfolio();
   const ready = data.invest.ready;
 
   const submit = async (event: React.FormEvent) => {
@@ -193,7 +201,9 @@ function InvestPanel({ data, budget }: { data: BudgetView; budget: BudgetHandle 
     setBusy(false);
     if (ok) {
       setAmount("");
-      setDone(true);
+      // The money is now in the real book: open its plan there, not in whichever book was open before.
+      app.setBook("real");
+      router.push("/plan");
     }
   };
 
@@ -222,18 +232,13 @@ function InvestPanel({ data, budget }: { data: BudgetView; budget: BudgetHandle 
             </Select>
           </Field>
           <div className="full row row--between row--wrap">
-            <span className="t-small">بيتسجل إيداع في الدفتر الحقيقي للمحفظة.</span>
+            <span className="t-small">بيتسجل إيداع في الدفتر الحقيقي، وبعدها بتفتح خطة الشراء.</span>
             <Button type="submit" variant="ink" disabled={busy}>
               {busy ? "جاري التحويل…" : "حوّل للمحفظة"}
             </Button>
           </div>
         </form>
       )}
-      {done ? (
-        <Button variant="soft" href="/plan" arrow icon={<Coins />}>
-          افتح خطة الشراء
-        </Button>
-      ) : null}
     </Card>
   );
 }

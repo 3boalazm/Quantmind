@@ -187,12 +187,40 @@ def main():
         shot(page, "b07-report")
         page.get_by_label("الشهر", exact=True).select_option(index=0)
 
-        # --- hand it to the portfolio: a deposit appears in the real book
+        # --- the portfolio side shows what the budget has ready, with a way to send it
+        page.get_by_role("link", name="الاستثمار", exact=True).click()
+        expect(page.get_by_role("heading", name="لوحة المحفظة", level=1)).to_be_visible()
+        ready_card = page.locator(".card", has_text="جاهز للاستثمار من الميزانية")
+        expect(ready_card).to_contain_text("4,050")
+        shot(page, "b07b-dashboard-ready")
+        ready_card.get_by_role("link", name="حوّل للمحفظة").click()
+        expect(page).to_have_url(re.compile(r"/budget/close$"))
+        ready = page.locator(".card", has_text="جاهز للاستثمار")
+
+        # --- hand it to the portfolio: a deposit appears in the real book and the plan opens on it
         ready.locator("select").select_option(label="بنك تجريبي")
         ready.get_by_role("button", name="حوّل للمحفظة").click()
+        expect(page).to_have_url(re.compile(r"/plan$"))
+        expect(page.get_by_role("heading", name="خطة الشراء", level=1)).to_be_visible()
+        expect(page.get_by_label("الدفتر")).to_have_value("real")
         expect(status).to_contain_text("إيداع في المحفظة")
+        from_budget = page.locator(".card", has_text="المخطط مقابل اللي اتحوّل")
+        expect(from_budget).to_contain_text("4,050")
+        expect(from_budget).to_contain_text("+2,050")
+        expect(page.get_by_text("اتحوّل أكتر من المخطط بـ 2,050")).to_be_visible()
+        shot(page, "b08a-plan-from-budget")
+        # the plan's report link goes back to the budget cycle that sent the money
+        from_budget.get_by_role("link", name="تقرير الدورة").click()
+        expect(page).to_have_url(re.compile(r"/budget/close\?cycle=\d{4}-\d{2}-\d{2}$"))
         expect(page.locator(".card", has_text="جاهز للاستثمار")).to_contain_text("0.00")
         shot(page, "b08-invested")
+
+        # the budget side shows the portfolio's value and the last transfer
+        page.get_by_role("link", name="نظرة عامة").click()
+        glance = page.locator(".card", has_text="قيمة محفظتك الاستثمارية")
+        expect(glance).to_contain_text("4,050")
+        expect(glance).to_contain_text("آخر تحويل من الميزانية")
+        shot(page, "b08b-overview-glance")
 
         page.get_by_role("link", name="الاستثمار", exact=True).click()
         expect(page.get_by_role("heading", name="لوحة المحفظة", level=1)).to_be_visible()
@@ -201,6 +229,8 @@ def main():
         expect(page.locator("table tbody tr")).to_have_count(1)
         expect(page.locator("table tbody tr")).to_contain_text("4,050.00")
         expect(page.locator("table tbody tr")).to_contain_text("من الميزانية")
+        # and it links back to the budget report of the cycle it came from
+        expect(page.locator("table tbody tr").get_by_role("link", name=re.compile("تقرير دورة"))).to_be_visible()
         # the deposit belongs to the budget: it cannot be removed from here
         page.get_by_role("button", name="حذف العملية").click()
         page.get_by_role("button", name="تأكيد الحذف").click()
