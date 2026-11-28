@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, Ellipsis, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
-import type { Account, AccountKind, BudgetView, Category, CategoryKind } from "@/lib/budget";
+import { isOpen, type Account, type AccountKind, type BudgetView, type Category, type CategoryKind } from "@/lib/budget";
 import { egp, egp2 } from "@/lib/format";
 import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Badge, Button, Card, CardHead, Field, IconButton, Input, Notice, PageHead, Select } from "@/ui";
@@ -237,7 +237,7 @@ function Categories({ data, budget }: { data: BudgetView; budget: BudgetHandle }
     <Card className="span-12">
       <CardHead
         title="الفئات"
-        hint="المبلغ هو نصيب الفئة من كل مرتب. الترتيب هو ترتيب التوزيع لو المرتب ماكفّاش."
+        hint="المبلغ هو نصيب الفئة من كل مرتب. سيبه 0 لو الفئة من غير مبلغ ثابت: المصروف بيتجمع عليها وبيتغطى من باقي الفئات في الإقفال. الترتيب هو ترتيب التوزيع لو المرتب ماكفّاش."
         actions={
           <Badge tone="outline">
             مجموع المبالغ <N>{egp(total)}</N>
@@ -298,9 +298,15 @@ function Categories({ data, budget }: { data: BudgetView; budget: BudgetHandle }
                 <b>
                   {c.name} <Badge tone={KIND_TONE[c.kind]}>{KIND_LABEL[c.kind]}</Badge> {c.archived ? <Badge tone="outline">مؤرشفة</Badge> : null}
                 </b>
-                <span>
-                  من كل مرتب <N>{egp(c.monthly)}</N> · فيها دلوقتي <N>{egp2(balance)}</N>
-                </span>
+                {isOpen(c) ? (
+                  <span>
+                    مفتوحة، من غير مبلغ ثابت · صرفت الشهر ده <N>{egp2(data.report.lines.find((line) => line.category === c.id)?.spent ?? 0)}</N>
+                  </span>
+                ) : (
+                  <span>
+                    من كل مرتب <N>{egp(c.monthly)}</N> · فيها دلوقتي <N>{egp2(balance)}</N>
+                  </span>
+                )}
               </div>
               <RowActions
                 archived={c.archived}
@@ -322,7 +328,7 @@ function Categories({ data, budget }: { data: BudgetView; budget: BudgetHandle }
       </div>
       <form className="jline budget-add" onSubmit={add}>
         <Input className="input--sm" required maxLength={40} placeholder="اسم الفئة" aria-label="اسم فئة جديدة" value={name} onChange={(event) => setName(event.target.value)} />
-        <Input className="input--sm" type="number" inputMode="decimal" dir="ltr" min="0" step="0.01" placeholder="المبلغ من كل مرتب" aria-label="المبلغ من كل مرتب" value={monthly} onChange={(event) => setMonthly(event.target.value)} />
+        <Input className="input--sm" type="number" inputMode="decimal" dir="ltr" min="0" step="0.01" placeholder="المبلغ من كل مرتب (0 = مفتوحة)" aria-label="المبلغ من كل مرتب" value={monthly} onChange={(event) => setMonthly(event.target.value)} />
         <Select className="select--sm" aria-label="النوع" value={kind} onChange={(event) => setKind(event.target.value as CategoryKind)}>
           {KINDS.map((k) => (
             <option key={k} value={k} disabled={k === "invest" && hasInvest}>

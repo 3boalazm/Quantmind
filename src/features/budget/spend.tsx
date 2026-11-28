@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Receipt } from "lucide-react";
-import type { BudgetView } from "@/lib/budget";
+import { isOpen, type BudgetView } from "@/lib/budget";
 import { egp, egp2 } from "@/lib/format";
 import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Button, Card, CardHead, Field, Input, Notice, PageHead, Select, Switch, cx } from "@/ui";
@@ -57,9 +57,12 @@ function Spend({ data, budget }: { data: BudgetView; budget: BudgetHandle }) {
 
   const held = category === null ? 0 : (data.balances.categories[category] ?? 0);
   const value = Number(amount) || 0;
-  const short = category === null ? 0 : Math.round((value - Math.max(0, held)) * 100) / 100;
-  const lenders = categories.filter((c) => c.id !== category && (data.balances.categories[c.id] ?? 0) + 0.005 >= short);
   const picked = categories.find((c) => c.id === category);
+  // A category with no fixed amount just collects what is spent on it: nothing to fall short of.
+  const open = picked ? isOpen(picked) : false;
+  const short = category === null || open ? 0 : Math.round((value - Math.max(0, held)) * 100) / 100;
+  const lenders = categories.filter((c) => c.id !== category && (data.balances.categories[c.id] ?? 0) + 0.005 >= short);
+  const spentOf = (id: number) => data.report.lines.find((line) => line.category === id)?.spent ?? 0;
 
   // A lender chosen for one shortfall may not cover the next one.
   useEffect(() => {
@@ -122,12 +125,19 @@ function Spend({ data, budget }: { data: BudgetView; budget: BudgetHandle }) {
             <div className="choices" role="group" aria-labelledby="spend-category">
               {categories.map((c) => {
                 const balance = data.balances.categories[c.id] ?? 0;
+                const isOpenCat = isOpen(c);
                 return (
                   <button key={c.id} type="button" className={cx("choice", "budget-choice")} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
                     {c.name}
-                    <small className={balance < -0.005 ? "t-bad" : undefined}>
-                      <N>{egp(balance)}</N>
-                    </small>
+                    {isOpenCat ? (
+                      <small>
+                        صرفت <N>{egp(spentOf(c.id))}</N>
+                      </small>
+                    ) : (
+                      <small className={balance < -0.005 ? "t-bad" : undefined}>
+                        <N>{egp(balance)}</N>
+                      </small>
+                    )}
                   </button>
                 );
               })}
@@ -163,6 +173,12 @@ function Spend({ data, budget }: { data: BudgetView; budget: BudgetHandle }) {
             </Notice>
           ) : null}
 
+          {open && value > 0 ? (
+            <p className="t-small t-muted">
+              «{picked?.name}» فئة مفتوحة: المصروف بيتجمع عليها (هتبقى <N>{egp2(spentOf(picked!.id) + value)}</N> الشهر ده) وبيتخصم من باقي الفئات وقت الإقفال.
+            </p>
+          ) : null}
+
           {picked?.kind === "buffer" ? null : (
             <div className="row row--between pill-row">
               <span className="t-small grow">مصروف عارض ماكانش في الحساب</span>
@@ -191,6 +207,16 @@ function Spend({ data, budget }: { data: BudgetView; budget: BudgetHandle }) {
           <div className="kv">
             {categories.map((c) => {
               const balance = data.balances.categories[c.id] ?? 0;
+              if (isOpen(c)) {
+                return (
+                  <div key={c.id}>
+                    <b>
+                      <N>{egp(spentOf(c.id))}</N>
+                    </b>
+                    <span>{c.name} · صرفت الشهر ده</span>
+                  </div>
+                );
+              }
               return (
                 <div key={c.id}>
                   <b className={balance < -0.005 ? "t-bad" : undefined}>

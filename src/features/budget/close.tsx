@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CalendarCheck, Coins, Lock, Undo2 } from "lucide-react";
-import type { BudgetView } from "@/lib/budget";
+import { isOpen, type BudgetView } from "@/lib/budget";
 import { egp, egp2, pct, signedEgp } from "@/lib/format";
 import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Badge, Button, Card, CardHead, Empty, Field, Input, Notice, PageHead, Select, cx } from "@/ui";
@@ -243,7 +243,7 @@ function SpendReport({ data }: { data: BudgetView }) {
   const totals = lines.reduce((sum, l) => ({ allocated: sum.allocated + l.allocated, spent: sum.spent + l.spent }), { allocated: 0, spent: 0 });
   return (
     <Card className="span-7">
-      <CardHead title="المصروف مقابل المخصص" hint="المخصص هو اللي دخل الفئة من الدخل في الشهر ده." />
+      <CardHead title="المصروف مقابل المخصص" hint="المخصص هو اللي دخل الفئة من الدخل في الشهر ده. الفئة المفتوحة مالهاش مخصص: مجموعها بيتغطى من باقي الفئات." />
       {lines.length === 0 ? (
         <Empty icon={<CalendarCheck />} title="مفيش فئات لسه" />
       ) : (
@@ -260,10 +260,13 @@ function SpendReport({ data }: { data: BudgetView }) {
             <tbody>
               {lines.map((line) => {
                 const diff = line.allocated - line.spent;
+                const category = data.categories.find((c) => c.id === line.category);
+                const open = category ? isOpen(category) : false;
                 return (
                   <tr key={line.category}>
                     <td>
                       <b>{line.name}</b> {line.kind === "buffer" ? <Badge tone={KIND_TONE.buffer}>{KIND_LABEL.buffer}</Badge> : null}
+                      {open ? <Badge tone="outline">مفتوحة</Badge> : null}
                       {Math.abs(line.opening) >= 0.5 ? (
                         <span className="sub">
                           مرحّل من قبله <N>{signedEgp(line.opening)}</N>
@@ -276,8 +279,8 @@ function SpendReport({ data }: { data: BudgetView }) {
                     <td className="num-col">
                       <N>{egp(line.spent)}</N>
                     </td>
-                    <td className={cx("num-col", diff < -0.5 && "t-bad", diff > 0.5 && "t-ok")}>
-                      <N>{signedEgp(diff)}</N>
+                    <td className={cx("num-col", !open && diff < -0.5 && "t-bad", diff > 0.5 && "t-ok")}>
+                      <N>{open ? "—" : signedEgp(diff)}</N>
                     </td>
                   </tr>
                 );

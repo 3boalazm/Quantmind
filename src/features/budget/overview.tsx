@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeftRight, CalendarCheck, Check, Coins, HandCoins, Hourglass, Landmark, Receipt, Scale, Trash2, Wallet, X } from "lucide-react";
-import type { BudgetView, Entry } from "@/lib/budget";
+import { isOpen, type BudgetView, type Entry } from "@/lib/budget";
 import { egp, egp2, signedEgp } from "@/lib/format";
 import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Badge, Button, Card, CardHead, Empty, Field, IconButton, Input, Notice, PageHead, Progress, Select, StatCard, Switch, cx } from "@/ui";
@@ -155,6 +155,25 @@ function Categories({ data, budget }: { data: BudgetView; budget: BudgetHandle }
           .filter((line) => !data.categories.find((c) => c.id === line.category)?.archived || Math.abs(line.closing) >= 0.005)
           .map((line) => {
             const balance = data.balances.categories[line.category] ?? 0;
+            const category = data.categories.find((c) => c.id === line.category);
+            if (category && isOpen(category)) {
+              return (
+                <div key={line.category} className="list__row budget-cat">
+                  <div className="list__main">
+                    <b>
+                      {line.name} <Badge tone="outline">مفتوحة</Badge>
+                    </b>
+                    <span>من غير مبلغ ثابت: المصروف بيتجمع عليها لحد الإقفال</span>
+                  </div>
+                  <div className="budget-cat__left">
+                    <b>
+                      <N>{egp(line.spent)}</N>
+                    </b>
+                    <span>اتصرف الشهر ده</span>
+                  </div>
+                </div>
+              );
+            }
             const available = balance + line.spent;
             const used = available > 0 ? (line.spent / available) * 100 : line.spent > 0 ? 100 : 0;
             return (
