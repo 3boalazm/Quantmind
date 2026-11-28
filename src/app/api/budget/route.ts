@@ -295,6 +295,24 @@ export async function POST(request: Request) {
             return `الشهر المالي بيبدأ يوم ${payday}.`;
           });
         }
+        case "goals_save": {
+          // Both goals are optional: an empty field turns its goal off.
+          const read = (value: unknown, max: number, label: string) => {
+            if (value === undefined || value === null || String(value).trim() === "") return 0;
+            const n = Number(value);
+            if (!Number.isFinite(n) || n < 0 || n > max) throw new OpError(`${label}: رقم من 0 لـ ${max}.`);
+            return Math.round(n * 10) / 10;
+          };
+          const emergency_months = read(data.emergency_months, 24, "شهور صندوق الطوارئ");
+          const invest_target = read(data.invest_target, 100, "نسبة الاستثمار المستهدفة");
+          const settings = await readBudgetSettings(q);
+          return once(async () => {
+            await writeBudgetSettings(q, { ...settings, emergency_months, invest_target });
+            return emergency_months > 0
+              ? `اتحفظت الأهداف. الأسهم مقفولة لحد ما صندوق الطوارئ يغطي ${emergency_months} شهور مصروف.`
+              : "اتحفظت الأهداف.";
+          });
+        }
         default:
           throw new HttpError(400, "نوع العملية غير معروف.");
       }

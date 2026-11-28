@@ -1,14 +1,16 @@
 import "server-only";
 import * as budget from "@/lib/budget";
 import { valuation } from "@/lib/engine";
+import { commitments } from "@/lib/commitments";
+import { emergencyStatus } from "@/lib/emergency";
 import { checkLink, placeOf, transferred, withdrawn, type LinkView } from "@/lib/link";
+import { netWorth } from "@/lib/networth";
 import { loadBudget, readBudgetSettings, readCloses, readLinkedRows } from "./budget";
-import { today } from "./config";
+import { LINKED_BOOK, today } from "./config";
 import type { Queryable } from "./db";
 import { loadState } from "./state";
 
-/** The budget follows real money only, so what it invests lands in the real book. */
-export const LINKED_BOOK = "real";
+export { LINKED_BOOK };
 
 /** The budget's own view, as the budget screens see it. */
 async function budgetView(q: Queryable) {
@@ -29,6 +31,10 @@ export async function readLink(q: Queryable): Promise<LinkView> {
   const now = today();
   const portfolio = await loadState(q, LINKED_BOOK);
   const val = valuation(portfolio.config, portfolio.ledger, portfolio.prices, now);
+  const settings = await readBudgetSettings(q);
+  const target = settings.invest_target && settings.invest_target > 0 ? settings.invest_target : null;
+  // The first day either side has anything: the monthly line starts there.
+  const days = [...state.entries.map((e) => e.date), ...portfolio.ledger.map((r) => r.date)].sort();
   return {
     budget: {
       ready: view.ready,
@@ -46,5 +52,9 @@ export async function readLink(q: Queryable): Promise<LinkView> {
       withdrawn: withdrawn(state.entries, payday, now),
     },
     check: checkLink(state.entries, await readLinkedRows(q, LINKED_BOOK)),
+    networth: netWorth(state.entries, (asof) => valuation(portfolio.config, portfolio.ledger, portfolio.prices, asof).total, days[0] ?? null, now),
+    emergency:
+      portfolio.emergency ?? emergencyStatus(state.categories, state.entries, payday, now, settings.emergency_months ?? null),
+    commitments: { ...commitments(state.categories, state.entries, payday, now, target), target },
   };
 }

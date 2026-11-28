@@ -8,6 +8,10 @@ export const BUDGET_KEY = "budget";
 
 export interface BudgetSettings {
   payday?: number;
+  /** Months of spending the emergency fund must cover before stocks are bought; 0 or missing turns the gate off. */
+  emergency_months?: number;
+  /** The share of income, in percent, the person wants to invest each month; missing means no target. */
+  invest_target?: number;
 }
 
 export async function readBudgetSettings(q: Queryable): Promise<BudgetSettings> {

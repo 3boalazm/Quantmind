@@ -182,7 +182,7 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
           <span className="t-small t-muted">
             مستني التوزيع دلوقتي: <N>{egp2(data.balances.unallocated)}</N> جنيه
           </span>
-          <Button type="submit" variant="ink" disabled={busy || overCash}>
+          <Button type="submit" variant="ink" disabled={busy || overCash || (source === "portfolio" && cash === null)}>
             {busy ? "جاري الحفظ…" : source === "salary" ? "سجّل المرتب" : source === "portfolio" ? "اسحب للميزانية" : "سجّل الدخل"}
           </Button>
         </div>

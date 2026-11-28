@@ -5,6 +5,7 @@ import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, Ellipsis, Pencil, P
 import { isOpen, type Account, type AccountKind, type BudgetView, type Category, type CategoryKind } from "@/lib/budget";
 import { egp, egp2 } from "@/lib/format";
 import { useBudget, type BudgetHandle } from "@/state/budget";
+import { useLink } from "@/state/link";
 import { Badge, Button, Card, CardHead, Field, IconButton, Input, Notice, PageHead, Select } from "@/ui";
 import { N } from "@/ui/text";
 import { ACCOUNT_LABEL, BudgetGate, BudgetNav, KIND_LABEL, KIND_TONE } from "./shared";
@@ -37,6 +38,7 @@ export function BudgetSetup() {
             <Steps data={data} />
             <Payday data={data} budget={budget} />
             <Accounts data={data} budget={budget} />
+            <Goals budget={budget} />
             <Categories data={data} budget={budget} />
           </div>
         )}
@@ -97,6 +99,58 @@ function Payday({ data, budget }: { data: BudgetView; budget: BudgetHandle }) {
         <p className="t-small t-muted">لو الشهر أقصر من اليوم ده، الشهر المالي بيبدأ من آخر يوم فيه.</p>
         <Button type="submit" variant="ink" disabled={busy || payday === String(data.payday ?? "")}>
           {busy ? "جاري الحفظ…" : "احفظ"}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+/** The two goals the rest of the app measures against; an empty field turns its goal off. */
+function Goals({ budget }: { budget: BudgetHandle }) {
+  const link = useLink();
+  const saved = link.data
+    ? { months: link.data.emergency.enabled ? String(link.data.emergency.months) : "", target: link.data.commitments.target === null ? "" : String(link.data.commitments.target) }
+    : null;
+  const [months, setMonths] = useState<string | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!saved) {
+    return (
+      <Card className="span-12">
+        <CardHead title="الأهداف" hint={link.error ?? "جاري التحميل…"} />
+      </Card>
+    );
+  }
+  const monthsValue = months ?? saved.months;
+  const targetValue = target ?? saved.target;
+  const dirty = monthsValue !== saved.months || targetValue !== saved.target;
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || !dirty) return;
+    setBusy(true);
+    const done = await budget.post({ op: "goals_save", emergency_months: monthsValue, invest_target: targetValue });
+    if (done) {
+      await link.reload();
+      setMonths(null);
+      setTarget(null);
+    }
+    setBusy(false);
+  };
+  return (
+    <Card className="span-12">
+      <CardHead title="الأهداف" hint="صندوق الطوارئ بيقفل شراء الأسهم لحد ما يكتمل، والنسبة المستهدفة بتنبّهك لما الاستثمار يقل عنها." />
+      <form className="stack" onSubmit={submit}>
+        <div className="row row--wrap">
+        <Field label="صندوق الطوارئ (شهور مصروف)">
+          <Input type="number" inputMode="decimal" dir="ltr" min="0" max="24" step="0.5" placeholder="مقفول" value={monthsValue} onChange={(event) => setMonths(event.target.value)} />
+        </Field>
+        <Field label="نسبة الاستثمار المستهدفة (% من الدخل)">
+          <Input type="number" inputMode="decimal" dir="ltr" min="0" max="100" step="1" placeholder="من غير هدف" value={targetValue} onChange={(event) => setTarget(event.target.value)} />
+        </Field>
+        </div>
+        <p className="t-small t-muted">الصندوق = رصيد فئات «احتياطي». الهدف = الشهور دي × متوسط مصروفك الفعلي. سيبه فاضي علشان البوابة تفضل مفتوحة.</p>
+        <Button type="submit" variant="ink" disabled={busy || !dirty}>
+          {busy ? "جاري الحفظ…" : "احفظ الأهداف"}
         </Button>
       </form>
     </Card>
