@@ -165,7 +165,7 @@ export function Fold({
     <details className={cx(bare ? "fold fold--bare" : "card fold", className)} open={defaultOpen}>
       <summary className="fold__summary">
         <span className="fold__text">
-          <h2 className="card__title">{title}</h2>
+          <span className="card__title">{title}</span>
           {hint ? <span className="card__hint">{hint}</span> : null}
         </span>
       </summary>

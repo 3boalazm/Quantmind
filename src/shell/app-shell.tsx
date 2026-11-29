@@ -150,21 +150,26 @@ function BottomBar() {
       {primary.map((item) => {
         const Icon = item.icon;
         const badge = item.id === "follow-up" && waiting > 0 ? waiting : 0;
+        const label = item.short ?? item.label;
         return (
           <Link
             key={item.id}
             href={item.href}
             className="bottom-bar__item"
             aria-current={item.href === activeHref ? "page" : undefined}
-            aria-label={badge ? `${item.label}، ${badge} مستحقة` : item.label}
+            // The name is what is written on the bar, so «what you see is what you say» holds for voice control;
+            // only the count of things waiting is added to it.
+            aria-label={badge ? `${label}، ${badge} مستحقة` : undefined}
           >
-            <Icon />
-            <span aria-hidden>{item.short ?? item.label}</span>
-            {badge ? (
-              <i className="bottom-bar__badge" aria-hidden>
-                {badge}
-              </i>
-            ) : null}
+            <span className="bottom-bar__icon">
+              <Icon aria-hidden />
+              {badge ? (
+                <i className="bottom-bar__badge" aria-hidden>
+                  {badge}
+                </i>
+              ) : null}
+            </span>
+            <span className="bottom-bar__label">{label}</span>
           </Link>
         );
       })}
@@ -175,8 +180,10 @@ function BottomBar() {
         aria-expanded={app.mobileOpen}
         onClick={() => app.setMobileOpen(true)}
       >
-        <Ellipsis />
-        <span>المزيد</span>
+        <span className="bottom-bar__icon">
+          <Ellipsis aria-hidden />
+        </span>
+        <span className="bottom-bar__label">المزيد</span>
       </button>
     </nav>
   );
