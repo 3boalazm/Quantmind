@@ -208,6 +208,9 @@ def main():
             done = cron.get(BASE + "/api/cron/reviews", headers={"Authorization": f"Bearer {secret}"})
             if not done.ok or done.json().get("status") != "not_configured":
                 problems.append(f"the reviews cron did not report missing keys: {done.status} {done.text()[:120]}")
+            # the month check rides on the same cron, and is just as quiet without keys
+            elif done.json().get("budget", {}).get("status") != "not_configured":
+                problems.append(f"the cron did not report missing keys for the month check: {done.text()[:160]}")
 
         # --- the phone: nothing spills sideways, the menu still shows the count
         page.set_viewport_size({"width": 390, "height": 844})

@@ -1,12 +1,15 @@
 import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
-import { reviewNotice, type NoticeMemory } from "@/lib/review-notice";
+import { budgetNotice } from "@/lib/budget-notice";
+import { reviewNotice, type Notice, type NoticeMemory } from "@/lib/review-notice";
 import { deliver, type DeliveryReport, type PushPayload, type PushSubscriptionInput } from "@/lib/push";
 import { today } from "./config";
+import { loadBudget, readBudgetSettings, readCloses } from "./budget";
 import { readSetting, writeSetting, type Queryable } from "./db";
 import { loadReviews } from "./reviews";
 
-const MEMORY_KEY = "review_push";
+const REVIEW_MEMORY = "review_push";
+const BUDGET_MEMORY = "budget_push";
 /** One person, a few devices. */
 export const MAX_DEVICES = 10;
 
@@ -53,27 +56,38 @@ export async function sendToDevices(q: Queryable, payload: PushPayload): Promise
   return report;
 }
 
-export type ReviewPushResult =
+export type NoticePushResult =
   | { status: "not_configured" }
   | { status: "nothing_new" }
   | { status: "no_devices" }
   | { status: "sent"; report: DeliveryReport };
 
 /**
- * The daily check: tells the phone what waits on a review, if there is something new or it has waited a while.
- * What was said last time is remembered, so the same list does not come every day.
+ * Sends one notice to every device and remembers it under `memoryKey`, so the same wait does not come every day.
+ * Only a message that reached a device is remembered, so a failed night is tried again the next one.
  */
-export async function pushReviewNotice(q: Queryable): Promise<ReviewPushResult> {
+async function sendNotice(q: Queryable, memoryKey: string, tag: string, notice: Notice, day: string): Promise<NoticePushResult> {
+  if ((await listDevices(q)).length === 0) return { status: "no_devices" };
+  const report = await sendToDevices(q, { title: notice.title, body: notice.body, url: notice.url, tag });
+  if (!report) return { status: "not_configured" };
+  if (report.sent > 0) await writeSetting(q, memoryKey, { at: day, keys: notice.keys } satisfies NoticeMemory);
+  return { status: "sent", report };
+}
+
+/** The daily check: tells the phone what waits on a review, if there is something new or it has waited a while. */
+export async function pushReviewNotice(q: Queryable): Promise<NoticePushResult> {
   if (!vapid()) return { status: "not_configured" };
   const day = today();
   const view = await loadReviews(q);
-  const memory = await readSetting<NoticeMemory>(q, MEMORY_KEY);
-  const notice = reviewNotice(view.states, memory, day);
-  if (!notice) return { status: "nothing_new" };
-  if ((await listDevices(q)).length === 0) return { status: "no_devices" };
-  const report = await sendToDevices(q, { title: notice.title, body: notice.body, url: notice.url, tag: "qm-reviews" });
-  if (!report) return { status: "not_configured" };
-  // Only a message that reached a device is remembered, so a failed night is tried again the next one.
-  if (report.sent > 0) await writeSetting(q, MEMORY_KEY, { at: day, keys: notice.keys } satisfies NoticeMemory);
-  return { status: "sent", report };
+  const notice = reviewNotice(view.states, await readSetting<NoticeMemory>(q, REVIEW_MEMORY), day);
+  return notice ? sendNotice(q, REVIEW_MEMORY, "qm-reviews", notice, day) : { status: "nothing_new" };
+}
+
+/** The daily check for the month: the salary day, and a finished month that is not closed. */
+export async function pushBudgetNotice(q: Queryable): Promise<NoticePushResult> {
+  if (!vapid()) return { status: "not_configured" };
+  const day = today();
+  const [state, settings, closes, memory] = await Promise.all([loadBudget(q), readBudgetSettings(q), readCloses(q), readSetting<NoticeMemory>(q, BUDGET_MEMORY)]);
+  const notice = budgetNotice(state, settings.payday ?? null, closes.map((c) => c.start), memory, day);
+  return notice ? sendNotice(q, BUDGET_MEMORY, "qm-budget", notice, day) : { status: "nothing_new" };
 }
