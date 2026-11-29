@@ -25,6 +25,18 @@ export interface Notice {
 }
 
 /**
+ * Whether a message covering `keys` is worth sending today: something in it is new since the last one,
+ * or the same things have waited a few days. Shared by every notification so none of them repeats daily.
+ */
+export function worthSending(keys: string[], memory: NoticeMemory | null, today: ISODate): boolean {
+  if (keys.length === 0) return false;
+  const seen = new Set(memory?.keys ?? []);
+  const fresh = keys.some((key) => !seen.has(key));
+  const stale = memory === null || daysBetween(memory.at, today) >= REMIND_AFTER_DAYS;
+  return fresh || stale;
+}
+
+/**
  * One wait: an item and the day it waits on. Rescheduling or a fresh review makes a new key, so a repeat of the
  * same item later counts as new; an open problem is keyed by the review that raised it.
  */
@@ -36,10 +48,7 @@ export function reviewNotice(states: ReviewState[], memory: NoticeMemory | null,
   const waiting = pending(states);
   if (waiting.length === 0) return null;
   const keys = waiting.map(waitKey);
-  const seen = new Set(memory?.keys ?? []);
-  const fresh = keys.some((key) => !seen.has(key));
-  const stale = memory === null || daysBetween(memory.at, today) >= REMIND_AFTER_DAYS;
-  if (!fresh && !stale) return null;
+  if (!worthSending(keys, memory, today)) return null;
 
   const problems = waiting.filter((s) => s.status === "problem");
   const due = waiting.length - problems.length;
