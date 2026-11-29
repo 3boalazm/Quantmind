@@ -9,6 +9,7 @@
  */
 import { cycleOf, round2, type Cycle, type Entry } from "./budget";
 import type { Commitments } from "./commitments";
+import type { CryptoSlice } from "./crypto-slice";
 import type { EmergencyStatus } from "./emergency";
 import type { ISODate } from "./engine";
 import type { NetWorth } from "./networth";
@@ -60,6 +61,8 @@ export interface LinkView {
   emergency: EmergencyStatus;
   /** What the budget would remind about today, and the investment target it measured against. */
   commitments: Commitments & { target: number | null };
+  /** The crypto slice beside the portfolio: its monthly share and its paper books. Never part of a total. */
+  crypto: CryptoSlice;
 }
 
 /** The lines of one direction, summed per cycle and the latest one. */

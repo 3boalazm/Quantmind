@@ -10,7 +10,7 @@ import { Badge, Bubble, Button, Card, CardHead, Empty, Field, Input, Notice, Pag
 import type { Tone } from "@/ui";
 import { D, Mixed, N } from "@/ui/text";
 
-const STATUS: Record<ReviewStatus, { label: string; tone: Tone | "outline" }> = {
+export const REVIEW_STATUS: Record<ReviewStatus, { label: string; tone: Tone | "outline" }> = {
   problem: { label: "مشكلة مفتوحة", tone: "peach" },
   due: { label: "مستحقة", tone: "lime" },
   watch: { label: "متابعة", tone: "sky" },
@@ -189,7 +189,7 @@ function Reviews({ data }: { data: ReviewsView }) {
 
 function ReviewRow({ state, today, open, onToggle, onDone }: { state: ReviewState; today: string; open: boolean; onToggle: () => void; onDone: () => void }) {
   const { item, last } = state;
-  const status = STATUS[state.status];
+  const status = REVIEW_STATUS[state.status];
   const [showHistory, setShowHistory] = useState(false);
   const panel = `review-${item.id}`;
 
@@ -433,7 +433,7 @@ export function ReviewsCard() {
                   {state.status === "problem" ? "مشكلة مفتوحة" : when(state)}
                 </span>
               </div>
-              <Badge tone={STATUS[state.status].tone}>{STATUS[state.status].label}</Badge>
+              <Badge tone={REVIEW_STATUS[state.status].tone}>{REVIEW_STATUS[state.status].label}</Badge>
             </div>
           ))}
           {waiting.length > shown.length ? <p className="t-small t-muted">و{waiting.length - shown.length} كمان في المتابعة.</p> : null}

@@ -1612,6 +1612,21 @@ html[lang="ar"] .hero__title {
 .notice--block svg {
   margin-block-start: 3px;
 }
+.table--fit {
+  min-width: 0;
+}
+.table--fit th,
+.table--fit td {
+  padding-inline: 10px;
+}
+.table--fit td {
+  font-size: 13px;
+}
+.period__months summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ink-3);
+}
 .checks {
   margin: 6px 0 0;
   padding-inline-start: 18px;

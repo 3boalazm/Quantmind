@@ -5,6 +5,7 @@ import { commitments } from "@/lib/commitments";
 import { emergencyStatus } from "@/lib/emergency";
 import { checkLink, placeOf, transferred, withdrawn, type LinkView } from "@/lib/link";
 import { netWorth } from "@/lib/networth";
+import { readCryptoSlice } from "./crypto-slice";
 import { loadBudget, readBudgetSettings, readCloses, readLinkedRows } from "./budget";
 import { LINKED_BOOK, today } from "./config";
 import type { Queryable } from "./db";
@@ -56,5 +57,6 @@ export async function readLink(q: Queryable): Promise<LinkView> {
     emergency:
       portfolio.emergency ?? emergencyStatus(state.categories, state.entries, payday, now, settings.emergency_months ?? null),
     commitments: { ...commitments(state.categories, state.entries, payday, now, target), target },
+    crypto: await readCryptoSlice(q, portfolio.config),
   };
 }
