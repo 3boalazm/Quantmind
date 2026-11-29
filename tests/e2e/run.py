@@ -64,6 +64,22 @@ def main():
         expect(rows.nth(1)).to_contain_text("400")
         expect(page.get_by_role("note").filter(has_text="مقفولة للشراء")).to_contain_text("400")
         expect(page.get_by_role("note").filter(has_text="قبل أول شراء")).to_have_count(2)
+        # the checklists are the open items of the follow-up, with a way in: closing one there takes it off here
+        cash_note = page.get_by_role("note").filter(has_text="قبل أول شراء في")
+        expect(cash_note.first).to_contain_text("بنود لسه مفتوحة في المتابعة")
+        expect(cash_note.first.get_by_role("link", name="افتح المتابعة")).to_have_attribute("href", "/follow-up")
+        expect(page.get_by_role("note").filter(has_text="التأكد من اسم الصندوق")).to_have_count(1)
+        done = ctx.request.post(BASE + "/api/reviews", data={"op": "record", "item": "cash_product", "result": "ok", "note": "", "op_id": "e2e-plan-link-001"})
+        if not done.ok:
+            problems.append(f"recording a review answered {done.status}")
+        page.reload()
+        expect(page.get_by_role("note").filter(has_text="قبل أول شراء")).to_have_count(2)
+        expect(page.get_by_role("note").filter(has_text="التأكد من اسم الصندوق")).to_have_count(0)
+        undone = ctx.request.post(BASE + "/api/reviews", data={"op": "undo", "item": "cash_product"})
+        if not undone.ok:
+            problems.append(f"undoing a review answered {undone.status}")
+        page.reload()
+        expect(page.get_by_role("note").filter(has_text="التأكد من اسم الصندوق")).to_have_count(1)
         shot(page, "03-plan")
 
         # --- record the two buys through the pre-filled form

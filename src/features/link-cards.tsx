@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, Bell, Coins, Landmark, LifeBuoy, ShieldAlert, ShieldCheck, TrendingUp } from "lucide-react";
+import { ArrowDownToLine, Bell, Bitcoin, Coins, Landmark, LifeBuoy, ShieldAlert, ShieldCheck, TrendingUp } from "lucide-react";
 import { planGap, type LinkCheck, type LinkView } from "@/lib/link";
 import { egp, formatDate } from "@/lib/format";
 import { useLink, type LinkHandle } from "@/state/link";
@@ -122,6 +122,7 @@ export function PortfolioGlanceCard() {
           </>
         ) : null}
       </span>
+      <CryptoNote crypto={data.crypto} />
       <div className="row row--wrap">
         {data.budget.invest_ready >= 0.5 ? (
           <Button size="sm" variant="ink" icon={<Coins />} href="/budget/close">
@@ -134,6 +135,26 @@ export function PortfolioGlanceCard() {
       </div>
       <LinkStatus check={data.check} />
     </Card>
+  );
+}
+
+/** The crypto slice beside the figures and never inside them: its own monthly share, and what the paper books say. */
+function CryptoNote({ crypto }: { crypto: LinkView["crypto"] }) {
+  const { paper } = crypto;
+  return (
+    <span className="t-small t-muted row">
+      <Bitcoin aria-hidden />
+      <span>
+        شريحة الكريبتو منفصلة ومش داخلة في الأرقام دي: <N>{egp(crypto.monthly)}</N> جنيه في الشهر
+        {crypto.locked ? "، مقفولة ومفيش تحويل ليها لحد ما شرط الدخول يتحقق" : ""}
+        {paper ? (
+          <>
+            . على الورق «دفعت» <N>{egp(paper.paid)}</N> والدفاتر التجريبية بين <N>{egp(paper.low)}</N> و <N>{egp(paper.high)}</N> (مش فلوس حقيقية)
+          </>
+        ) : null}
+        .
+      </span>
+    </span>
   );
 }
 
@@ -336,6 +357,7 @@ export function NetWorthCard({ data }: { data: LinkView }) {
         </>
       ) : null}
       <span className="t-small t-muted">العمود الفاتح الإجمالي، والغامق نصيب المحفظة منه.</span>
+      <CryptoNote crypto={data.crypto} />
     </Card>
   );
 }

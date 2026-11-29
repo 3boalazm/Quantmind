@@ -2,16 +2,26 @@
 
 import { CheckCheck, ClipboardCheck, ListChecks, OctagonAlert, PiggyBank, Stethoscope } from "lucide-react";
 import { AddAmount } from "@/features/add-amount";
+import { REVIEW_STATUS } from "@/features/follow-up";
 import { PlanFromBudget } from "@/features/link-cards";
+import { PeriodCard } from "@/features/period-card";
 import { BUCKET_TONE, BucketIcon } from "@/features/shared";
 import { egp, egp2, formatDate, pct, price as formatPrice, signedEgp, signedPct, units as formatUnits } from "@/lib/format";
+import type { ReviewState } from "@/lib/followup";
 import { BOOK_LABEL } from "@/lib/types";
 import { usePortfolio } from "@/state/portfolio-provider";
+import { useReviews } from "@/state/reviews";
 import { Badge, Bubble, Button, Card, CardHead, Empty, Notice, PageHead } from "@/ui";
 import { D, Mixed, N } from "@/ui/text";
 
+/** What is still open in the follow-up for one instrument: problems, reviews whose day came, and answers still awaited. */
+function openReviews(states: ReviewState[], instrument: string): ReviewState[] {
+  return states.filter((state) => state.item.instrument === instrument && (state.status === "problem" || state.status === "due" || state.status === "watch"));
+}
+
 export function PlanScreen() {
   const app = usePortfolio();
+  const reviews = useReviews();
   const data = app.data!;
   const s = data.summary;
   const { config } = data;
@@ -133,22 +143,33 @@ export function PlanScreen() {
             </Notice>
           ))}
           {[...s.plan.orders.map((order) => order.instrument), ...s.plan.transfers.map((transfer) => transfer.to)]
-            .filter((instrument, i, all) => all.indexOf(instrument) === i && !held.has(instrument) && (config.instruments[instrument]?.checks ?? []).length > 0)
-            .map((instrument) => (
-              <Notice key={instrument} block icon={<ClipboardCheck />}>
-                <b>قبل أول شراء في {config.instruments[instrument].name}:</b>
-                <ul className="checks">
-                  {(config.instruments[instrument].checks ?? []).map((check) => (
-                    <li key={check}>
-                      <Mixed text={check} />
-                    </li>
-                  ))}
-                </ul>
-              </Notice>
-            ))}
+            .filter((instrument, i, all) => all.indexOf(instrument) === i && !held.has(instrument))
+            .map((instrument) => {
+              const open = openReviews(reviews.data?.states ?? [], instrument);
+              if (open.length === 0) return null;
+              return (
+                <Notice key={instrument} block icon={<ClipboardCheck />}>
+                  <b>
+                    قبل أول شراء في {config.instruments[instrument].name}: <N>{open.length}</N> {open.length === 1 ? "بند لسه مفتوح" : "بنود لسه مفتوحة"} في المتابعة
+                  </b>
+                  <ul className="checks">
+                    {open.map((state) => (
+                      <li key={state.item.id}>
+                        {state.item.title} <Badge tone={REVIEW_STATUS[state.status].tone}>{REVIEW_STATUS[state.status].label}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button size="sm" variant="soft" href="/follow-up">
+                    افتح المتابعة
+                  </Button>
+                </Notice>
+              );
+            })}
         </Card>
 
         {data.book === "real" ? <PlanFromBudget /> : null}
+
+        <PeriodCard />
 
         {stages.map((stage) => {
           const current = stage.name === s.stage.name;

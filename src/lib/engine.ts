@@ -62,8 +62,6 @@ export interface Instrument {
   terms?: { min_buy?: number; step?: number; lock_days?: number };
   /** Tracked by value, like a fund: the first purchase starts at one unit per pound and balances are marked. */
   unitised?: boolean;
-  /** Things to settle before the first purchase; shown beside the order until the instrument is held. */
-  checks?: string[];
 }
 
 export interface Bucket {
