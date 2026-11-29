@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Sun, TriangleAlert } from "lucide-react";
-import { MODE_ORDER, MODES, modeOf, type Mode } from "@/lib/navigation";
+import { Ellipsis, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Sun, TriangleAlert } from "lucide-react";
+import { activeNavHref, MODE_ORDER, MODES, modeOf, type Mode } from "@/lib/navigation";
 import { BOOK_LABEL, type Book } from "@/lib/types";
 import { PortfolioProvider, usePortfolio } from "@/state/portfolio-provider";
 import { ReviewsProvider, useReviews } from "@/state/reviews";
@@ -26,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </div>
+      <BottomBar />
       <ModeMemory />
       <ConfirmHost />
       <ToastHost />
@@ -49,11 +50,7 @@ function Rail() {
   const waiting = reviews ? reviews.counts.problem + reviews.counts.due : 0;
 
   const mode = MODES[modeOf(pathname)];
-  // The most specific entry wins, so "/budget/spend" does not also light up "/budget".
-  const activeHref = mode.sections.flatMap((section) => section.items)
-    .map((item) => item.href)
-    .filter((href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)))
-    .sort((a, b) => b.length - a.length)[0];
+  const activeHref = activeNavHref(pathname, mode.sections.flatMap((section) => section.items));
 
   return (
     <>
@@ -128,6 +125,60 @@ function Rail() {
         </div>
       </aside>
     </>
+  );
+}
+
+/**
+ * On a phone the four things done most are one tap away at the bottom; «المزيد» opens the full menu
+ * (the same slide-over the menu button opens), so nothing is hidden, only moved out of the way.
+ */
+function BottomBar() {
+  const app = usePortfolio();
+  const pathname = usePathname() ?? "/";
+  const reviews = useReviews().data;
+  const waiting = reviews ? reviews.counts.problem + reviews.counts.due : 0;
+
+  const mode = MODES[modeOf(pathname)];
+  const all = mode.sections.flatMap((section) => section.items);
+  const primary = all.filter((item) => item.primary);
+  const activeHref = activeNavHref(pathname, all);
+  // Something not on the bar is on screen: «المزيد» is the one that lights up.
+  const inMore = activeHref !== undefined && !primary.some((item) => item.href === activeHref);
+
+  return (
+    <nav className="bottom-bar" aria-label="التنقل السريع">
+      {primary.map((item) => {
+        const Icon = item.icon;
+        const badge = item.id === "follow-up" && waiting > 0 ? waiting : 0;
+        return (
+          <Link
+            key={item.id}
+            href={item.href}
+            className="bottom-bar__item"
+            aria-current={item.href === activeHref ? "page" : undefined}
+            aria-label={badge ? `${item.label}، ${badge} مستحقة` : item.label}
+          >
+            <Icon />
+            <span aria-hidden>{item.short ?? item.label}</span>
+            {badge ? (
+              <i className="bottom-bar__badge" aria-hidden>
+                {badge}
+              </i>
+            ) : null}
+          </Link>
+        );
+      })}
+      <button
+        type="button"
+        className="bottom-bar__item"
+        aria-current={inMore ? "page" : undefined}
+        aria-expanded={app.mobileOpen}
+        onClick={() => app.setMobileOpen(true)}
+      >
+        <Ellipsis />
+        <span>المزيد</span>
+      </button>
+    </nav>
   );
 }
 

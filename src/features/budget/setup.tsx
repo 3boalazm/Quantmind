@@ -191,7 +191,7 @@ function Goals({ budget }: { budget: BudgetHandle }) {
             />
           </Field>
         </div>
-        <p className="t-small t-muted">الصندوق = رصيد فئات «احتياطي». الهدف = الشهور دي × متوسط مصروفك الفعلي. سيبه فاضي علشان البوابة تفضل مفتوحة.</p>
+        <p className="t-small t-muted">الصندوق = رصيد فئات «احتياطي». الهدف = الشهور دي × متوسط مصروفك الفعلي. سيبه فاضي لو مش عايز شراء الأسهم يتقفل.</p>
         <Button type="submit" variant="ink" disabled={busy || !dirty}>
           {busy ? "جاري الحفظ…" : "احفظ الأهداف"}
         </Button>

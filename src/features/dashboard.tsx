@@ -1,18 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useMemo } from "react";
 import {
-  ArrowLeftRight,
   ArrowUpRight,
   CheckCheck,
   LineChart,
-  ListChecks,
   Percent,
   Plus,
   Scale,
-  Settings,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -25,7 +21,7 @@ import type { LedgerRow, Summary } from "@/lib/engine";
 import { egp, formatDate, pct, signedEgp, signedPct } from "@/lib/format";
 import { BOOK_LABEL } from "@/lib/types";
 import { usePortfolio } from "@/state/portfolio-provider";
-import { Badge, Bubble, Button, Card, CardHead, Empty, IconButton, PageHead, StatCard, type Tone } from "@/ui";
+import { Badge, Bubble, Button, Card, CardHead, Empty, Fold, IconButton, PageHead, StatCard } from "@/ui";
 import { Gauge, PillBars, type BarDatum } from "@/ui/charts";
 import { Mixed, N } from "@/ui/text";
 
@@ -95,13 +91,6 @@ export function Dashboard() {
   const empty = data.ledger.length === 0;
   const verdict = s.review.verdict === "on_track" ? "الأداء ماشي مع الخطة" : s.review.verdict === "hold" ? "كمّل بنفس المبلغ" : "لسه بدري على الحكم";
 
-  const shortcuts: Array<{ href: string; title: string; hint: string; tone: Tone; icon: React.ReactNode }> = [
-    { href: "/plan", title: "خطة الشراء", hint: "توزيع مبلغ الشهر والمراحل الجاية", tone: "mint", icon: <ListChecks /> },
-    { href: "/ledger", title: "العمليات", hint: "سجّل الإيداع والشراء والبيع والعائد", tone: "lilac", icon: <ArrowLeftRight /> },
-    { href: "/prices", title: "الأسعار والأرصدة", hint: "حدّث قيمة كل أداة من تطبيقها", tone: "peach", icon: <LineChart /> },
-    { href: "/settings", title: "الإعدادات", hint: "الإضافة الشهرية وأرقام السوق", tone: "sand", icon: <Settings /> },
-  ];
-
   return (
     <>
       <PageHead
@@ -141,7 +130,7 @@ export function Dashboard() {
                 "سجّل المبلغ اللي حوّلته، والنظام هيقسّمه على الأدوات حسب الخطة."
               ) : s.review.verdict === "early" ? (
                 <>
-                  مرّ <N>{s.days_running}</N> يوم من <N>{config.rules.review_min_days}</N> مطلوبين قبل أول تقييم للأداء مقابل خط الأساس.
+                  مرّ <N>{s.days_running}</N> يوم من <N>{config.rules.review_min_days}</N> مطلوبين قبل أول تقييم للأداء مقابل صندوق النقد.
                 </>
               ) : (
                 <Mixed text={s.review.text} />
@@ -215,12 +204,6 @@ export function Dashboard() {
                 <span>يوم تشغيل</span>
               </div>
             </div>
-            <div style={{ textAlign: "end" }}>
-              <div className="num">
-                <N>{egp(s.total)}</N>
-              </div>
-              <span className="t-label">قيمة المحفظة (جنيه)</span>
-            </div>
           </div>
         </Card>
 
@@ -253,7 +236,7 @@ export function Dashboard() {
         <StatCard
           className="span-3"
           tone="lilac"
-          label="مقابل خط الأساس"
+          label="مقابل صندوق النقد"
           value={<N>{s.benchmark.meaningful ? signedEgp(s.benchmark.diff) : "—"}</N>}
           unit={s.benchmark.meaningful ? "ج.م" : undefined}
           hint={s.benchmark.meaningful ? "الفرق عن وضع كل الفلوس في صندوق النقد" : "المقارنة بتبدأ بعد شهر من أسعار صندوق النقد"}
@@ -271,92 +254,6 @@ export function Dashboard() {
           }
           icon={<Percent />}
         />
-
-        {/* trend */}
-        <Card className="span-5">
-          <CardHead
-            title="قيمة المحفظة شهريًا"
-            hint="آخر قيمة في كل شهر مقابل اللي اتدفع لحد وقتها"
-            actions={
-              <div className="legend">
-                <span>
-                  <i className="l2" />
-                  القيمة
-                </span>
-                <span>
-                  <i />
-                  المدفوع
-                </span>
-              </div>
-            }
-          />
-          {bars.length === 0 ? <Empty icon={<LineChart />} title="لسه مفيش بيانات" description="الرسم بيظهر بعد أول إيداع." /> : <PillBars hot={bars.length - 1} data={bars} />}
-        </Card>
-
-        {/* allocation vs target */}
-        <Card className="span-4">
-          <CardHead title="التوزيع مقابل المستهدف" hint="الشرطة هي النسبة المستهدفة للمرحلة الحالية" />
-          <div className="stack" style={{ gap: 16 }}>
-            {s.allocation.map((row) => (
-              <div key={row.bucket} className="stack" style={{ gap: 8 }}>
-                <div className="row row--between">
-                  <b style={{ fontWeight: 550 }}>{row.label}</b>
-                  <span className="t-small t-muted">
-                    <N>{`${row.weight.toFixed(0)}%`}</N> / <N>{`${row.target.toFixed(0)}%`}</N>
-                  </span>
-                </div>
-                <div className="progress progress--target" role="img" aria-label={`${row.label}: ${row.weight.toFixed(0)}% من ${row.target.toFixed(0)}% مستهدف`}>
-                  <i style={{ width: `${Math.min(100, row.weight)}%` }} />
-                  <u style={{ insetInlineStart: `${Math.min(100, row.target)}%` }} />
-                </div>
-                <div className="row row--wrap t-small t-muted" style={{ gap: 14 }}>
-                  <span>
-                    القيمة: <N>{egp(row.value)}</N>
-                  </span>
-                  <span>
-                    الفرق: <N>{signedPoints(row.gap)}</N> نقطة
-                  </span>
-                  {s.reserved[row.bucket] ? (
-                    <span>
-                      مقفولة، ونصيبها في النقد: <N>{egp(s.reserved[row.bucket])}</N>
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {/* health */}
-        <Card className="span-3 m-full">
-          <CardHead title="صحة المحفظة" hint="قرب التوزيع الفعلي من المستهدف" />
-          <Gauge value={fit}>
-            <div className="num num--md">
-              <N>{`${fit}%`}</N>
-            </div>
-            <span className="t-small t-muted">مطابقة التوزيع</span>
-          </Gauge>
-          <div className="stack" style={{ gap: 8 }}>
-            <div className="pill-row">
-              <Bubble>
-                <TrendingDown />
-              </Bubble>
-              <span className="grow t-small">الهبوط من القمة</span>
-              <b>
-                <N>{pct(Math.abs(s.drawdown))}</N>
-              </b>
-            </div>
-            <div className="pill-row">
-              <Bubble>
-                <TrendingDown />
-              </Bubble>
-              <span className="grow t-small">أقصى هبوط حصل</span>
-              <b>
-                <N>{pct(Math.abs(s.max_drawdown))}</N>
-              </b>
-            </div>
-          </div>
-        </Card>
 
         {/* this month's orders */}
         <Card className="span-7">
@@ -416,17 +313,43 @@ export function Dashboard() {
           )}
         </Card>
 
-        {/* alerts */}
+        {/* where the portfolio stands: how close it is to target, how far it fell, and the plan's rules that fired */}
         <Card className="span-5">
           <CardHead
-            title="التنبيهات"
-            hint="قواعد الخطة اللي اتفعّلت دلوقتي"
+            title="حالة المحفظة"
+            hint="قرب التوزيع من المستهدف، والنزول من أعلى قيمة، وتنبيهات الخطة"
             actions={
               <Badge tone={s.alerts.some((a) => a.level !== "info") ? "peach" : "mint"} plain>
                 <N>{s.alerts.length}</N>
               </Badge>
             }
           />
+          <Gauge value={fit}>
+            <div className="num num--md">
+              <N>{`${fit}%`}</N>
+            </div>
+            <span className="t-small t-muted">مطابقة التوزيع</span>
+          </Gauge>
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="pill-row">
+              <Bubble>
+                <TrendingDown />
+              </Bubble>
+              <span className="grow t-small">النزول عن أعلى قيمة</span>
+              <b>
+                <N>{pct(Math.abs(s.drawdown))}</N>
+              </b>
+            </div>
+            <div className="pill-row">
+              <Bubble>
+                <TrendingDown />
+              </Bubble>
+              <span className="grow t-small">أكبر نزول حصل</span>
+              <b>
+                <N>{pct(Math.abs(s.max_drawdown))}</N>
+              </b>
+            </div>
+          </div>
           {s.alerts.length === 0 ? (
             <Empty icon={<CheckCheck />} title="كل القواعد تمام" description="مفيش تنبيهات على المحفظة دلوقتي." />
           ) : (
@@ -446,25 +369,56 @@ export function Dashboard() {
           )}
         </Card>
 
+        {/* allocation vs target */}
+        <Card className="span-12">
+          <CardHead title="التوزيع مقابل المستهدف" hint="الشرطة هي النسبة المستهدفة للمرحلة الحالية" />
+          <div className="stack" style={{ gap: 16 }}>
+            {s.allocation.map((row) => (
+              <div key={row.bucket} className="stack" style={{ gap: 8 }}>
+                <div className="row row--between">
+                  <b style={{ fontWeight: 550 }}>{row.label}</b>
+                  <span className="t-small t-muted">
+                    <N>{`${row.weight.toFixed(0)}%`}</N> / <N>{`${row.target.toFixed(0)}%`}</N>
+                  </span>
+                </div>
+                <div className="progress progress--target" role="img" aria-label={`${row.label}: ${row.weight.toFixed(0)}% من ${row.target.toFixed(0)}% مستهدف`}>
+                  <i style={{ width: `${Math.min(100, row.weight)}%` }} />
+                  <u style={{ insetInlineStart: `${Math.min(100, row.target)}%` }} />
+                </div>
+                <div className="row row--wrap t-small t-muted" style={{ gap: 14 }}>
+                  <span>
+                    القيمة: <N>{egp(row.value)}</N>
+                  </span>
+                  <span>
+                    الفرق: <N>{signedPoints(row.gap)}</N> نقطة
+                  </span>
+                  {s.reserved[row.bucket] ? (
+                    <span>
+                      مقفولة، ونصيبها في النقد: <N>{egp(s.reserved[row.bucket])}</N>
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
         {/* periodic reviews that wait on the person: separate from the rule alerts above, which are computed from the numbers */}
         <ReviewsCard />
-
-        {/* workspaces */}
-        {shortcuts.map((item) => (
-          <Card key={item.href} tone={item.tone} className="span-3">
-            <div className="row row--between">
-              <Bubble tone="glass">{item.icon}</Bubble>
-              <IconButton label={`فتح ${item.title}`} variant="ink" size="sm" href={item.href}>
-                <ArrowUpRight className="flip" />
-              </IconButton>
-            </div>
-            <div className="card__grow" style={{ minHeight: 18 }} />
-            <Link href={item.href}>
-              <h3 className="t-title">{item.title}</h3>
-            </Link>
-            <p className="t-small t-label">{item.hint}</p>
-          </Card>
-        ))}
+        {/* the monthly history is a look back, not something to act on: closed until asked for */}
+        <Fold className="span-12" title="قيمة المحفظة شهريًا" hint="آخر قيمة في كل شهر مقابل اللي اتدفع لحد وقتها">
+          <div className="legend">
+            <span>
+              <i className="l2" />
+              القيمة
+            </span>
+            <span>
+              <i />
+              المدفوع
+            </span>
+          </div>
+          {bars.length === 0 ? <Empty icon={<LineChart />} title="لسه مفيش بيانات" description="الرسم بيظهر بعد أول إيداع." /> : <PillBars hot={bars.length - 1} data={bars} />}
+        </Fold>
       </div>
     </>
   );
