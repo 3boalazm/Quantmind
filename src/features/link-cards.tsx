@@ -163,7 +163,7 @@ export function LinkCheckNotice() {
   if (!check || check.ok) return null;
   return (
     <div className="span-12">
-      <Notice icon={<ShieldAlert aria-hidden />} role="alert">
+      <Notice icon={<ShieldAlert aria-hidden />} role="alert" block>
         <b>الميزانية والمحفظة مش متطابقين</b>
         <div className="stack stack--sm">
           {check.issues.map((issue, i) => (
@@ -308,12 +308,32 @@ export function NetWorthCard({ data }: { data: LinkView }) {
         </div>
       </div>
       {series.length > 1 ? (
-        <div
-          role="img"
-          aria-label={`صافي الثروة شهر بشهر: ${series.map((p) => `${monthLabel(p.month)} ${egp(p.total)} جنيه`).join("، ")}`}
-        >
-          <PillBars data={netWorthBars(series)} hot={series.length - 1} />
-        </div>
+        <>
+          <div aria-hidden>
+            <PillBars data={netWorthBars(series)} hot={series.length - 1} />
+          </div>
+          <div className="sr-only">
+            <table>
+              <caption>صافي الثروة شهر بشهر</caption>
+              <thead>
+                <tr>
+                  <th scope="col">الشهر</th>
+                  <th scope="col">الإجمالي (جنيه)</th>
+                  <th scope="col">منه في المحفظة (جنيه)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {series.map((p) => (
+                  <tr key={p.month}>
+                    <th scope="row">{monthLabel(p.month)}</th>
+                    <td>{egp(p.total)}</td>
+                    <td>{egp(p.portfolio)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : null}
       <span className="t-small t-muted">العمود الفاتح الإجمالي، والغامق نصيب المحفظة منه.</span>
     </Card>

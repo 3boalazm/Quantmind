@@ -259,6 +259,9 @@ def main():
         form.get_by_label("المبلغ بالجنيه").fill("99999")
         expect(form).to_contain_text("بيع الأصل الأول")
         expect(form.get_by_role("button", name="اسحب للميزانية")).to_be_disabled()
+        # the warning is announced, and the field says it is the one at fault
+        expect(form.get_by_role("alert")).to_contain_text("بيع الأصل الأول")
+        expect(form.get_by_label("المبلغ بالجنيه")).to_have_attribute("aria-invalid", "true")
         shot(page, "b08c-withdraw-form")
         form.get_by_label("المبلغ بالجنيه").fill("500")
         form.get_by_role("button", name="اسحب للميزانية").click()
@@ -268,6 +271,18 @@ def main():
         glance = page.locator(".card", has_text="المحفظة الاستثمارية")
         expect(glance).to_contain_text("3,550")
         expect(glance).to_contain_text("آخر سحب للميزانية")
+
+        # when the cash there is cannot be loaded, the form says so and offers a retry instead of a dead button
+        page.route("**/api/link", lambda route: route.fulfill(status=500, content_type="application/json", body='{"error":"تعذر تحميل ملخص الميزانية."}'))
+        page.goto(BASE + "/budget/income?source=portfolio")
+        form = page.locator(".card", has_text="تسجيل دخل")
+        expect(form.get_by_role("alert")).to_contain_text("تعذر تحميل ملخص الميزانية")
+        expect(form.get_by_role("button", name="اسحب للميزانية")).to_be_disabled()
+        page.unroute("**/api/link")
+        form.get_by_role("button", name="حاول تاني").click()
+        expect(form).to_contain_text("الكاش المتاح في المحفظة دلوقتي")
+        expect(form.get_by_role("alert")).to_have_count(0)
+        page.goto(BASE + "/budget")
         expect(glance).to_contain_text("الربط متطابق")
         # and taking cash back does not change it either
         expect(page.locator(".card", has_text="صافي الثروة")).to_contain_text("4,900")
@@ -378,6 +393,14 @@ def main():
         target.fill("150")
         if not target.evaluate("e => e.validity.rangeOverflow"):
             problems.append("the investment target accepts more than 100%")
+        # the form says so under the field, without a browser bubble, and keeps the cursor there
+        expect(goals.get_by_role("alert")).to_contain_text("لازم يكون بين 0 و100")
+        expect(target).to_have_attribute("aria-invalid", "true")
+        goals.get_by_role("button", name="احفظ الأهداف").click()
+        expect(target).to_be_focused()
+        expect(status).to_have_count(0)  # nothing was saved: no toast
+        target.fill("20")
+        expect(goals.get_by_role("alert")).to_have_count(0)
         # and the server refuses it too, with the reason
         refused = page.request.post(BASE + "/api/budget", data={"op": "goals_save", "emergency_months": "3", "invest_target": "150", "op_id": "e2e-range"})
         if refused.status != 400 or "نسبة الاستثمار المستهدفة" not in refused.text():

@@ -106,6 +106,15 @@ function Payday({ data, budget }: { data: BudgetView; budget: BudgetHandle }) {
 }
 
 /** The two goals the rest of the app measures against; an empty field turns its goal off. */
+/** What is wrong with a goal field, or "" when it is fine (empty means the goal is off). Mirrors what the server accepts. */
+function goalError(value: string, max: number, unit: string): string {
+  if (value.trim() === "") return "";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "اكتب رقم.";
+  if (n < 0 || n > max) return `لازم يكون بين 0 و${max} ${unit}.`;
+  return "";
+}
+
 function Goals({ budget }: { budget: BudgetHandle }) {
   const link = useLink();
   const saved = link.data
@@ -129,9 +138,16 @@ function Goals({ budget }: { budget: BudgetHandle }) {
   const monthsValue = months ?? saved.months;
   const targetValue = target ?? saved.target;
   const dirty = monthsValue !== saved.months || targetValue !== saved.target;
-  const submit = async (event: React.FormEvent) => {
+  const monthsError = goalError(monthsValue, 24, "شهر");
+  const targetError = goalError(targetValue, 100, "%");
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !dirty) return;
+    if (monthsError || targetError) {
+      // the message is already under the field; the cursor goes to the first one that needs fixing
+      event.currentTarget.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
     setBusy(true);
     const done = await budget.post({ op: "goals_save", emergency_months: monthsValue, invest_target: targetValue });
     if (done) {
@@ -144,13 +160,35 @@ function Goals({ budget }: { budget: BudgetHandle }) {
   return (
     <Card className="span-12">
       <CardHead title="الأهداف" hint="صندوق الطوارئ بيقفل شراء الأسهم لحد ما يكتمل، والنسبة المستهدفة بتنبّهك لما الاستثمار يقل عنها." />
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" onSubmit={submit} noValidate aria-busy={busy}>
         <div className="row row--wrap">
-          <Field label="صندوق الطوارئ (شهور مصروف)">
-            <Input type="number" inputMode="decimal" dir="ltr" min="0" max="24" step="0.5" placeholder="مقفول" value={monthsValue} onChange={(event) => setMonths(event.target.value)} />
+          <Field label="صندوق الطوارئ (شهور مصروف)" error={monthsError}>
+            <Input
+              type="number"
+              inputMode="decimal"
+              dir="ltr"
+              min="0"
+              max="24"
+              step="0.5"
+              placeholder="مقفول"
+              value={monthsValue}
+              aria-invalid={monthsError ? true : undefined}
+              onChange={(event) => setMonths(event.target.value)}
+            />
           </Field>
-          <Field label="نسبة الاستثمار المستهدفة (% من الدخل)">
-            <Input type="number" inputMode="decimal" dir="ltr" min="0" max="100" step="1" placeholder="من غير هدف" value={targetValue} onChange={(event) => setTarget(event.target.value)} />
+          <Field label="نسبة الاستثمار المستهدفة (% من الدخل)" error={targetError}>
+            <Input
+              type="number"
+              inputMode="decimal"
+              dir="ltr"
+              min="0"
+              max="100"
+              step="1"
+              placeholder="من غير هدف"
+              value={targetValue}
+              aria-invalid={targetError ? true : undefined}
+              onChange={(event) => setTarget(event.target.value)}
+            />
           </Field>
         </div>
         <p className="t-small t-muted">الصندوق = رصيد فئات «احتياطي». الهدف = الشهور دي × متوسط مصروفك الفعلي. سيبه فاضي علشان البوابة تفضل مفتوحة.</p>

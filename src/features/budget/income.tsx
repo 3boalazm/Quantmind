@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Banknote, Hourglass } from "lucide-react";
 import { planSalary, type BudgetView, type IncomeSource } from "@/lib/budget";
 import { egp, egp2 } from "@/lib/format";
@@ -65,6 +65,8 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
   const [fundBuffer, setFundBuffer] = useState(true);
   const [busy, setBusy] = useState(false);
   const link = useLink();
+  const waitId = useId();
+  const overId = useId();
 
   // The portfolio card sends people here with the withdrawal already picked.
   useEffect(() => {
@@ -74,6 +76,8 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
   const value = Number(amount) || 0;
   const cash = link.data?.portfolio.place.cash ?? null;
   const overCash = source === "portfolio" && cash !== null && value > cash + 0.005;
+  /** The withdrawal cannot be checked until the cash there is is known. */
+  const cashPending = source === "portfolio" && cash === null;
   const hasBuffer = data.categories.some((c) => !c.archived && c.kind === "buffer" && c.monthly > 0);
   const plan = useMemo(() => planSalary(data.categories, value, fundBuffer), [data.categories, fundBuffer, value]);
   const nameOf = (id: number) => data.categories.find((c) => c.id === id);
@@ -101,7 +105,19 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
       <Tabs filled label="نوع الدخل" value={source} options={SOURCES} onChange={setSource} />
       <form className="form-grid" onSubmit={submit}>
         <Field label="المبلغ بالجنيه">
-          <Input type="number" inputMode="decimal" dir="ltr" required min="0.01" step="0.01" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <Input
+            type="number"
+            inputMode="decimal"
+            dir="ltr"
+            required
+            min="0.01"
+            step="0.01"
+            placeholder="0.00"
+            value={amount}
+            aria-invalid={overCash || undefined}
+            aria-describedby={overCash ? overId : undefined}
+            onChange={(event) => setAmount(event.target.value)}
+          />
         </Field>
         <Field label={source === "portfolio" ? "اتحوّل على" : "دخل على"}>
           <Select required value={account} onChange={(event) => setAccount(event.target.value)}>
@@ -122,13 +138,30 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
 
         {source === "portfolio" ? (
           <div className="full stack">
-            <span className="t-small t-muted">
-              الكاش المتاح في المحفظة دلوقتي: {cash === null ? "…" : <N>{egp2(cash)}</N>} جنيه
-            </span>
+            {cash !== null ? (
+              <span className="t-small t-muted">
+                الكاش المتاح في المحفظة دلوقتي: <N>{egp2(cash)}</N> جنيه
+              </span>
+            ) : (
+              <div id={waitId}>
+                {link.error ? (
+                  <Notice role="alert">
+                    <span>{link.error} مش هينفع تسحب قبل ما نعرف الكاش المتاح.</span>{" "}
+                    <Button size="sm" variant="soft" type="button" onClick={() => void link.reload()}>
+                      حاول تاني
+                    </Button>
+                  </Notice>
+                ) : (
+                  <span className="t-small t-muted">جاري تحميل الكاش المتاح في المحفظة…</span>
+                )}
+              </div>
+            )}
             {overCash ? (
-              <Notice>
-                المبلغ أكبر من الكاش المتاح. لو عايز تسحب أكتر، بيع الأصل الأول من «العمليات»: البيع بيحوّله لكاش جوه المحفظة بس، والسحب هو اللي بينقله هنا.
-              </Notice>
+              <div id={overId}>
+                <Notice role="alert">
+                  المبلغ أكبر من الكاش المتاح. لو عايز تسحب أكتر، بيع الأصل الأول من «العمليات»: البيع بيحوّله لكاش جوه المحفظة بس، والسحب هو اللي بينقله هنا.
+                </Notice>
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -182,7 +215,7 @@ function IncomeForm({ data, budget }: { data: BudgetView; budget: BudgetHandle }
           <span className="t-small t-muted">
             مستني التوزيع دلوقتي: <N>{egp2(data.balances.unallocated)}</N> جنيه
           </span>
-          <Button type="submit" variant="ink" disabled={busy || overCash || (source === "portfolio" && cash === null)}>
+          <Button type="submit" variant="ink" disabled={busy || overCash || cashPending} aria-describedby={cashPending ? waitId : overCash ? overId : undefined}>
             {busy ? "جاري الحفظ…" : source === "salary" ? "سجّل المرتب" : source === "portfolio" ? "اسحب للميزانية" : "سجّل الدخل"}
           </Button>
         </div>
