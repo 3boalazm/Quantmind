@@ -8,7 +8,7 @@ import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Button, Card, CardHead, Field, Input, Notice, PageHead, Select, Switch, cx } from "@/ui";
 import { N } from "@/ui/text";
 import { Entries } from "./overview";
-import { BudgetGate, BudgetNav } from "./shared";
+import { BudgetGate } from "./shared";
 
 const LAST_ACCOUNT = "quantmind:budget-account";
 
@@ -25,7 +25,6 @@ export function BudgetSpend() {
         title="مصروف جديد"
         subtitle="سجّله وقت ما يحصل: المبلغ، الفئة، ومنين اتدفع."
       />
-      <BudgetNav />
       <BudgetGate budget={budget}>{(data) => <Spend data={data} budget={budget} />}</BudgetGate>
     </>
   );

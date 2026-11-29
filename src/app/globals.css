@@ -2256,40 +2256,6 @@ html[lang="ar"] .hero__title {
 /* ==========================================================================
    Accounting
    ========================================================================== */
-.subnav {
-  display: flex;
-  gap: 6px;
-  padding: 5px;
-  border-radius: var(--r-pill);
-  background: var(--card);
-  box-shadow: var(--sh-card);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.subnav::-webkit-scrollbar {
-  display: none;
-}
-.subnav__item {
-  flex: none;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  padding-inline: 16px;
-  border-radius: var(--r-pill);
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
-}
-.subnav__item:hover {
-  background: var(--well);
-  color: var(--ink);
-}
-.subnav__item[aria-current="page"] {
-  background: var(--ink);
-  color: var(--on-ink);
-}
 
 .amt {
   font-variant-numeric: tabular-nums;
@@ -2800,12 +2766,6 @@ html[lang="ar"] .hero__title {
   .budget-entry .amt {
     margin-inline-start: 66px;
     flex: 1;
-  }
-}
-
-@media (min-width: 901px) {
-  .subnav--phone {
-    display: none;
   }
 }
 

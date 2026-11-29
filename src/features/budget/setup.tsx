@@ -8,7 +8,7 @@ import { useBudget, type BudgetHandle } from "@/state/budget";
 import { useLink } from "@/state/link";
 import { Badge, Button, Card, CardHead, Field, IconButton, Input, Notice, PageHead, Select } from "@/ui";
 import { N } from "@/ui/text";
-import { ACCOUNT_LABEL, BudgetGate, BudgetNav, KIND_LABEL, KIND_TONE } from "./shared";
+import { ACCOUNT_LABEL, BudgetGate, KIND_LABEL, KIND_TONE } from "./shared";
 
 const KINDS: CategoryKind[] = ["spend", "buffer", "invest"];
 const KIND_HELP: Record<CategoryKind, string> = {
@@ -31,7 +31,6 @@ export function BudgetSetup() {
         title="إعداد الميزانية"
         subtitle="يوم المرتب، الفئات ومبلغ كل فئة، وأماكن فلوسك. كله بيتحفظ في قاعدة بياناتك بس."
       />
-      <BudgetNav />
       <BudgetGate budget={budget} setup>
         {(data) => (
           <div className="bento">

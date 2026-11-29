@@ -6,7 +6,7 @@ import { BucketIcon, REFERENCE_LABEL, sourceLabel } from "@/features/shared";
 import { egp2, formatDate, price as formatPrice, signedPct, units as formatUnits } from "@/lib/format";
 import { BOOK_LABEL } from "@/lib/types";
 import { usePortfolio } from "@/state/portfolio-provider";
-import { Badge, Bubble, Button, Card, CardHead, Empty, Field, Input, Notice, PageHead, Select } from "@/ui";
+import { Badge, Bubble, Button, Card, CardHead, Empty, Field, Fold, Input, Notice, PageHead, Select } from "@/ui";
 import { D, N } from "@/ui/text";
 
 export function PricesScreen() {
@@ -165,6 +165,9 @@ export function PricesScreen() {
           ) : null}
         </Card>
 
+        {/* what was read and what the market shows: for looking things up, so closed until asked for */}
+        <Fold bare className="span-12" title="آخر القراءات وأسعار السوق" hint="آخر سعر مسجّل لكل أداة، والأسعار المرجعية للمقارنة">
+          <div className="bento">
         <Card className="span-7">
           <CardHead title="آخر القراءات" hint="آخر سعر مسجّل لكل أداة في الدفتر ده" />
           {own.length === 0 ? (
@@ -265,6 +268,8 @@ export function PricesScreen() {
           <Notice>سعر الذهب المحلي غالبًا أعلى من المحسوب هنا. قيمة ما تملكه هي اللي في تطبيق ثاندر.</Notice>
           {reference.some((row) => row.instrument === "REF_BTCUSD") ? <Badge tone="outline">قاعدة متوسط 200 يوم بتقرأ من سلسلة البيتكوين دي</Badge> : null}
         </Card>
+          </div>
+        </Fold>
       </div>
     </>
   );
