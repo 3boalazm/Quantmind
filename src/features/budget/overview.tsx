@@ -9,7 +9,7 @@ import { BudgetHealthCards, LinkCheckNotice, PortfolioGlanceCard } from "@/featu
 import { useBudget, type BudgetHandle } from "@/state/budget";
 import { Badge, Button, Card, CardHead, Empty, Field, IconButton, Input, Notice, PageHead, Progress, Select, StatCard, Switch, cx } from "@/ui";
 import { D, N } from "@/ui/text";
-import { ACCOUNT_LABEL, BudgetGate, BudgetNav, KIND_LABEL, KIND_TONE, cycleLabel, describe, names, shortDate } from "./shared";
+import { ACCOUNT_LABEL, BudgetGate, KIND_LABEL, KIND_TONE, cycleLabel, describe, names, shortDate } from "./shared";
 
 export function BudgetOverview() {
   const budget = useBudget();
@@ -29,7 +29,6 @@ export function BudgetOverview() {
           </Button>
         }
       />
-      <BudgetNav />
       <BudgetGate budget={budget}>{(data) => <Overview data={data} budget={budget} />}</BudgetGate>
     </>
   );

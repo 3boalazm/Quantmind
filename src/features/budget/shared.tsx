@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Settings2, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AccountKind, BudgetView, CategoryKind, Cycle, Entry } from "@/lib/budget";
@@ -12,28 +10,6 @@ import { Button, Card, Empty, type Tone } from "@/ui";
 export const KIND_LABEL: Record<CategoryKind, string> = { spend: "صرف", buffer: "عوارض", invest: "استثمار" };
 export const KIND_TONE: Record<CategoryKind, Tone | "outline"> = { spend: "outline", buffer: "sand", invest: "lime" };
 export const ACCOUNT_LABEL: Record<AccountKind, string> = { bank: "بنك", cash: "كاش", wallet: "محفظة إلكترونية" };
-
-const SECTIONS = [
-  { href: "/budget", label: "نظرة عامة" },
-  { href: "/budget/spend", label: "مصروف" },
-  { href: "/budget/income", label: "دخل وتوزيع" },
-  { href: "/budget/close", label: "التقارير والإقفال" },
-  { href: "/budget/setup", label: "الإعداد" },
-];
-
-export function BudgetNav() {
-  const pathname = usePathname() ?? "";
-  return (
-    // On a wide screen the rail already lists these; on a phone the rail is a drawer, so they sit here.
-    <nav className="subnav subnav--phone" aria-label="أقسام الميزانية">
-      {SECTIONS.map((item) => (
-        <Link key={item.href} href={item.href} className="subnav__item" aria-current={pathname === item.href ? "page" : undefined}>
-          {item.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
 
 /** Day and month, and the year only when it differs from this one. */
 export function shortDate(value: string): string {

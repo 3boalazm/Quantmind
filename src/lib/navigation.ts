@@ -5,6 +5,10 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Short name for the bottom bar on a phone, where four entries share one row. */
+  short?: string;
+  /** One of the four entries kept on the bottom bar; the rest are behind «المزيد». */
+  primary?: boolean;
 }
 
 export interface NavSection {
@@ -36,10 +40,10 @@ export const MODES: Record<Mode, ModeInfo> = {
         id: "portfolio",
         label: "المحفظة",
         items: [
-          { id: "dashboard", href: "/", label: "لوحة المحفظة", icon: LayoutDashboard },
-          { id: "plan", href: "/plan", label: "خطة الشراء", icon: ListChecks },
-          { id: "follow-up", href: "/follow-up", label: "المتابعة", icon: ClipboardCheck },
-          { id: "ledger", href: "/ledger", label: "العمليات", icon: ArrowLeftRight },
+          { id: "dashboard", href: "/", label: "لوحة المحفظة", short: "المحفظة", primary: true, icon: LayoutDashboard },
+          { id: "plan", href: "/plan", label: "خطة الشراء", short: "الخطة", primary: true, icon: ListChecks },
+          { id: "ledger", href: "/ledger", label: "العمليات", short: "العمليات", primary: true, icon: ArrowLeftRight },
+          { id: "follow-up", href: "/follow-up", label: "المتابعة", short: "المتابعة", primary: true, icon: ClipboardCheck },
           { id: "prices", href: "/prices", label: "الأسعار والأرصدة", icon: LineChart },
         ],
       },
@@ -65,10 +69,10 @@ export const MODES: Record<Mode, ModeInfo> = {
         id: "budget",
         label: "الميزانية",
         items: [
-          { id: "budget", href: "/budget", label: "نظرة عامة", icon: Wallet },
-          { id: "budget-spend", href: "/budget/spend", label: "مصروف جديد", icon: Receipt },
-          { id: "budget-income", href: "/budget/income", label: "دخل وتوزيع", icon: Banknote },
-          { id: "budget-close", href: "/budget/close", label: "التقارير والإقفال", icon: CalendarCheck },
+          { id: "budget", href: "/budget", label: "نظرة عامة", short: "نظرة عامة", primary: true, icon: Wallet },
+          { id: "budget-spend", href: "/budget/spend", label: "مصروف جديد", short: "مصروف", primary: true, icon: Receipt },
+          { id: "budget-income", href: "/budget/income", label: "دخل وتوزيع", short: "دخل", primary: true, icon: Banknote },
+          { id: "budget-close", href: "/budget/close", label: "التقارير والإقفال", short: "الإقفال", primary: true, icon: CalendarCheck },
         ],
       },
       {
@@ -85,4 +89,15 @@ export const MODE_ORDER: Mode[] = ["invest", "budget"];
 /** Which interface a path belongs to. */
 export function modeOf(pathname: string): Mode {
   return pathname === "/budget" || pathname.startsWith("/budget/") ? "budget" : "invest";
+}
+
+/**
+ * The entry that is on screen: the most specific one wins, so "/budget/spend" does not also light up "/budget".
+ * Shared by the side rail and the bottom bar so the two never disagree.
+ */
+export function activeNavHref(pathname: string, items: NavItem[]): string | undefined {
+  return items
+    .map((item) => item.href)
+    .filter((href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)))
+    .sort((a, b) => b.length - a.length)[0];
 }

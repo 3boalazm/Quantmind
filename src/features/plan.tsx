@@ -11,7 +11,7 @@ import type { ReviewState } from "@/lib/followup";
 import { BOOK_LABEL } from "@/lib/types";
 import { usePortfolio } from "@/state/portfolio-provider";
 import { useReviews } from "@/state/reviews";
-import { Badge, Bubble, Button, Card, CardHead, Empty, Notice, PageHead } from "@/ui";
+import { Badge, Bubble, Button, Card, CardHead, Empty, Fold, Notice, PageHead } from "@/ui";
 import { D, Mixed, N } from "@/ui/text";
 
 /** What is still open in the follow-up for one instrument: problems, reviews whose day came, and answers still awaited. */
@@ -171,132 +171,6 @@ export function PlanScreen() {
 
         <PeriodCard />
 
-        {stages.map((stage) => {
-          const current = stage.name === s.stage.name;
-          const entries = Object.entries(stage.targets).sort((a, b) => b[1] - a[1]);
-          return (
-            <Card key={stage.name} tone={current ? undefined : "soft"} className="span-4">
-              <CardHead
-                title={
-                  <>
-                    المرحلة <N>{stage.name}</N>
-                  </>
-                }
-                hint={
-                  stage.min_value > 0 ? (
-                    <>
-                      من <N>{egp(stage.min_value)}</N> جنيه
-                    </>
-                  ) : (
-                    "من أول جنيه"
-                  )
-                }
-                actions={current ? <Badge tone="lime">الحالية</Badge> : undefined}
-              />
-              <div className="stack" style={{ gap: 10 }}>
-                {entries.map(([bucket, target]) => (
-                  <div key={bucket} className="hbar">
-                    <span className="truncate">{config.buckets[bucket]?.label ?? bucket}</span>
-                    <div className="hbar__track">
-                      <div className="hbar__fill" style={{ width: `${target}%` }} />
-                    </div>
-                    <b className="amt">
-                      <N>{`${target}%`}</N>
-                    </b>
-                  </div>
-                ))}
-              </div>
-              {(stage.notes ?? []).map((note) => (
-                <p key={note} className="t-small t-muted">
-                  <Mixed text={note} />
-                </p>
-              ))}
-            </Card>
-          );
-        })}
-
-        <Card className="span-6">
-          <CardHead title="قواعد التشغيل" hint="بتتطبق تلقائيًا في التنبيهات وخطة الشراء" />
-          <div className="kv">
-            <div>
-              <b>
-                <N>{pct(config.rules.warn_drawdown, 0)}</N>
-              </b>
-              <span>هبوط يوقف زيادة المبلغ</span>
-            </div>
-            <div>
-              <b>
-                <N>{pct(config.rules.review_drawdown, 0)}</N>
-              </b>
-              <span>هبوط في شريحة الأسهم يفتح مراجعة تشخيصية (الإيداع مستمر)</span>
-            </div>
-            <div>
-              <b>
-                <N>{config.rules.review_min_days}</N>
-              </b>
-              <span>يوم قبل أول حكم على الأداء</span>
-            </div>
-            <div>
-              <b>
-                <N>{pct(config.rules.min_cash_yield, 0)}</N>
-              </b>
-              <span>أقل عائد مقبول لصندوق النقد</span>
-            </div>
-            <div>
-              <b>
-                <N>{config.rules.stale_days}</N>
-              </b>
-              <span>يوم ويتعتبر السعر قديم</span>
-            </div>
-            <div>
-              <b>
-                <N>{egp(config.monthly_contribution)}</N>
-              </b>
-              <span>الإضافة الشهرية (جنيه)</span>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="span-6">
-          <CardHead title="المراجعة" hint={<Mixed text={s.review.text} />} />
-          <div className="stmt">
-            <div className="stmt__row">
-              <span>إجمالي المدفوع</span>
-              <span className="amt">
-                <N>{egp2(s.contributions)}</N>
-              </span>
-            </div>
-            <div className="stmt__row">
-              <span>قيمة المحفظة</span>
-              <span className="amt">
-                <N>{egp2(s.total)}</N>
-              </span>
-            </div>
-            <div className="stmt__row">
-              <span>العائد الزمني (من غير أثر الإيداعات)</span>
-              <span className={`amt${s.twr < -0.0005 ? " amt--neg" : ""}`}>
-                <N>{signedPct(s.twr)}</N>
-              </span>
-            </div>
-            <div className="stmt__row">
-              <span>نفس العائد كمعدل سنوي (مبدئي، مش توقع)</span>
-              <span className="amt">{s.annualised === null ? <span className="amt--zero">بعد 90 يوم</span> : <N>{signedPct(s.annualised)}</N>}</span>
-            </div>
-            <div className="stmt__row">
-              <span>خط الأساس (كل الفلوس في صندوق النقد)</span>
-              <span className="amt">
-                <N>{egp2(s.benchmark.value)}</N>
-              </span>
-            </div>
-            <div className="stmt__row stmt__row--total">
-              <span>الفرق عن خط الأساس</span>
-              <span className={`amt${s.benchmark.diff < -0.5 ? " amt--neg" : ""}`}>
-                <N>{signedEgp(s.benchmark.diff)}</N>
-              </span>
-            </div>
-          </div>
-        </Card>
-
         <Card className="span-12">
           <CardHead title="المملوك حاليًا" hint="الكمية × آخر سعر مسجّل" />
           {s.holdings.length === 0 ? (
@@ -350,6 +224,137 @@ export function PlanScreen() {
             </div>
           )}
         </Card>
+        {/* the reasons behind the plan: closed until someone asks why it says what it says */}
+        <Fold bare className="span-12" title="ليه الخطة بتقول كده؟" hint="المراحل الثلاث، وقواعد الخطة، وتقييم الأداء">
+          <div className="bento">
+        {stages.map((stage) => {
+          const current = stage.name === s.stage.name;
+          const entries = Object.entries(stage.targets).sort((a, b) => b[1] - a[1]);
+          return (
+            <Card key={stage.name} tone={current ? undefined : "soft"} className="span-4">
+              <CardHead
+                title={
+                  <>
+                    المرحلة <N>{stage.name}</N>
+                  </>
+                }
+                hint={
+                  stage.min_value > 0 ? (
+                    <>
+                      من <N>{egp(stage.min_value)}</N> جنيه
+                    </>
+                  ) : (
+                    "من أول جنيه"
+                  )
+                }
+                actions={current ? <Badge tone="lime">الحالية</Badge> : undefined}
+              />
+              <div className="stack" style={{ gap: 10 }}>
+                {entries.map(([bucket, target]) => (
+                  <div key={bucket} className="hbar">
+                    <span className="truncate">{config.buckets[bucket]?.label ?? bucket}</span>
+                    <div className="hbar__track">
+                      <div className="hbar__fill" style={{ width: `${target}%` }} />
+                    </div>
+                    <b className="amt">
+                      <N>{`${target}%`}</N>
+                    </b>
+                  </div>
+                ))}
+              </div>
+              {(stage.notes ?? []).map((note) => (
+                <p key={note} className="t-small t-muted">
+                  <Mixed text={note} />
+                </p>
+              ))}
+            </Card>
+          );
+        })}
+
+        <Card className="span-6">
+          <CardHead title="قواعد الخطة" hint="بتتطبق تلقائيًا في التنبيهات وخطة الشراء" />
+          <div className="kv">
+            <div>
+              <b>
+                <N>{pct(config.rules.warn_drawdown, 0)}</N>
+              </b>
+              <span>هبوط يوقف زيادة المبلغ</span>
+            </div>
+            <div>
+              <b>
+                <N>{pct(config.rules.review_drawdown, 0)}</N>
+              </b>
+              <span>هبوط في شريحة الأسهم يفتح مراجعة تشخيصية (الإيداع مستمر)</span>
+            </div>
+            <div>
+              <b>
+                <N>{config.rules.review_min_days}</N>
+              </b>
+              <span>يوم قبل أول حكم على الأداء</span>
+            </div>
+            <div>
+              <b>
+                <N>{pct(config.rules.min_cash_yield, 0)}</N>
+              </b>
+              <span>أقل عائد مقبول لصندوق النقد</span>
+            </div>
+            <div>
+              <b>
+                <N>{config.rules.stale_days}</N>
+              </b>
+              <span>يوم ويتعتبر السعر قديم</span>
+            </div>
+            <div>
+              <b>
+                <N>{egp(config.monthly_contribution)}</N>
+              </b>
+              <span>الإضافة الشهرية (جنيه)</span>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="span-6">
+          <CardHead title="تقييم الأداء" hint={<Mixed text={s.review.text} />} />
+          <div className="stmt">
+            <div className="stmt__row">
+              <span>إجمالي المدفوع</span>
+              <span className="amt">
+                <N>{egp2(s.contributions)}</N>
+              </span>
+            </div>
+            <div className="stmt__row">
+              <span>قيمة المحفظة</span>
+              <span className="amt">
+                <N>{egp2(s.total)}</N>
+              </span>
+            </div>
+            <div className="stmt__row">
+              <span>العائد الزمني (من غير أثر الإيداعات)</span>
+              <span className={`amt${s.twr < -0.0005 ? " amt--neg" : ""}`}>
+                <N>{signedPct(s.twr)}</N>
+              </span>
+            </div>
+            <div className="stmt__row">
+              <span>نفس العائد كمعدل سنوي (مبدئي، مش توقع)</span>
+              <span className="amt">{s.annualised === null ? <span className="amt--zero">بعد 90 يوم</span> : <N>{signedPct(s.annualised)}</N>}</span>
+            </div>
+            <div className="stmt__row">
+              <span>لو كل الفلوس اتحطت في صندوق النقد</span>
+              <span className="amt">
+                <N>{egp2(s.benchmark.value)}</N>
+              </span>
+            </div>
+            <div className="stmt__row stmt__row--total">
+              <span>الفرق عن صندوق النقد</span>
+              <span className={`amt${s.benchmark.diff < -0.5 ? " amt--neg" : ""}`}>
+                <N>{signedEgp(s.benchmark.diff)}</N>
+              </span>
+            </div>
+          </div>
+        </Card>
+
+          </div>
+        </Fold>
       </div>
     </>
   );

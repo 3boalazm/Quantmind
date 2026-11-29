@@ -8,7 +8,7 @@ import { useBudget, type BudgetHandle } from "@/state/budget";
 import { useLink } from "@/state/link";
 import { Badge, Button, Card, CardHead, Empty, Field, Input, Notice, PageHead, Select, Switch, Tabs } from "@/ui";
 import { N } from "@/ui/text";
-import { BudgetGate, BudgetNav, KIND_LABEL, KIND_TONE } from "./shared";
+import { BudgetGate, KIND_LABEL, KIND_TONE } from "./shared";
 
 type Source = Extract<IncomeSource, "salary" | "extra" | "opening" | "portfolio">;
 
@@ -40,7 +40,6 @@ export function BudgetIncome() {
         title="دخل وتوزيع"
         subtitle="سجّل اللي دخل، ووزّع أي مبلغ مستني على الفئات."
       />
-      <BudgetNav />
       <BudgetGate budget={budget}>
         {(data) => (
           <div className="bento">

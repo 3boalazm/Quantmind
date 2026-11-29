@@ -406,6 +406,17 @@ html[lang="ar"] .num {
   display: none;
 }
 
+/* the bottom bar: the four things used most, on a phone; «المزيد» opens the full menu */
+.bottom-bar {
+  display: none;
+}
+:root {
+  /* the phone bar's height and its gap to the edge: the room kept under the page and the toast follow from them */
+  --bar-h: 64px;
+  --bar-gap: 10px;
+  --bar-clear: calc(var(--bar-h) + var(--bar-gap) + env(safe-area-inset-bottom, 0px));
+}
+
 /* top bar */
 .topbar {
   display: flex;
@@ -678,6 +689,70 @@ html[lang="ar"] .num {
   border-radius: var(--r-lg);
   background: var(--card);
   box-shadow: var(--sh-card);
+}
+/* a card that starts closed (ui/Fold) */
+.fold {
+  padding: 0;
+  gap: 0;
+}
+.fold__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--r-lg);
+}
+.fold__summary::-webkit-details-marker {
+  display: none;
+}
+.fold__summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 4px;
+  border-inline-end: 2px solid var(--ink-3);
+  border-block-end: 2px solid var(--ink-3);
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.fold[open] > .fold__summary::after {
+  transform: rotate(-135deg);
+}
+.fold__summary {
+  min-height: 56px;
+}
+.fold__summary:hover {
+  background: var(--well);
+}
+.fold__summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.fold__text {
+  display: block;
+  min-width: 0;
+}
+.fold__text .card__title {
+  display: block;
+}
+.fold__text .card__hint {
+  display: block;
+}
+.fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 22px 22px;
+}
+.fold--bare > .fold__summary {
+  background: var(--card-soft);
+}
+.fold--bare > .fold__body {
+  padding: var(--gap) 0 0;
 }
 .card--flush {
   padding: 0;
@@ -1852,8 +1927,87 @@ html[lang="ar"] .hero__title {
   .frame {
     min-height: 100dvh;
     padding: 14px;
+    padding-block-end: calc(var(--bar-clear) + 18px);
     border-radius: 0;
     box-shadow: none;
+  }
+  .bottom-bar {
+    position: fixed;
+    z-index: 60;
+    inset-inline: 12px;
+    inset-block-end: calc(var(--bar-gap) + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 6px;
+    border-radius: var(--r-pill);
+    background: var(--card);
+    box-shadow: var(--sh-float), inset 0 0 0 1px var(--line);
+  }
+  .bottom-bar__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: calc(var(--bar-h) - 12px);
+    padding: 6px 2px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .bottom-bar__icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .bottom-bar__icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .bottom-bar__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bottom-bar__item[aria-current="page"] {
+    background: var(--lime);
+    color: var(--on-lime);
+  }
+  .bottom-bar__item:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  /* sits on the icon's corner, so it follows the icon whatever the width of the column */
+  .bottom-bar__badge {
+    position: absolute;
+    top: -6px;
+    inset-inline-end: -10px;
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 4px;
+    border-radius: var(--r-pill);
+    background: var(--ink);
+    color: var(--on-ink);
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .toast {
+    inset-block-end: calc(var(--bar-clear) + 14px);
   }
   .rail {
     position: fixed;
@@ -1925,14 +2079,16 @@ html[lang="ar"] .hero__title {
     order: 2;
     flex-basis: 100%;
   }
+  /* the search and the book share one row: two full-width rows pushed the page down by a screen */
   .topbar .search {
     order: 3;
-    flex-basis: 100%;
+    flex: 1 1 0;
+    min-width: 0;
     max-width: none;
   }
   .topbar .select {
     order: 4;
-    flex: 1 1 calc(50% - 4px);
+    flex: 0 0 38%;
     width: auto !important;
     min-width: 0;
   }
@@ -1972,9 +2128,14 @@ html[lang="ar"] .hero__title {
     padding: 18px;
     border-radius: 24px;
   }
-  .page-head__actions,
-  .page-head__actions .btn {
+  .page-head__actions {
     width: 100%;
+  }
+  /* side by side, not one under the other: two buttons stacked took a third of the first screen */
+  .page-head__actions .btn {
+    flex: 1 1 0;
+    min-width: max-content;
+    justify-content: center;
   }
 }
 
@@ -2115,40 +2276,6 @@ html[lang="ar"] .hero__title {
 /* ==========================================================================
    Accounting
    ========================================================================== */
-.subnav {
-  display: flex;
-  gap: 6px;
-  padding: 5px;
-  border-radius: var(--r-pill);
-  background: var(--card);
-  box-shadow: var(--sh-card);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.subnav::-webkit-scrollbar {
-  display: none;
-}
-.subnav__item {
-  flex: none;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  padding-inline: 16px;
-  border-radius: var(--r-pill);
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
-}
-.subnav__item:hover {
-  background: var(--well);
-  color: var(--ink);
-}
-.subnav__item[aria-current="page"] {
-  background: var(--ink);
-  color: var(--on-ink);
-}
 
 .amt {
   font-variant-numeric: tabular-nums;
@@ -2659,12 +2786,6 @@ html[lang="ar"] .hero__title {
   .budget-entry .amt {
     margin-inline-start: 66px;
     flex: 1;
-  }
-}
-
-@media (min-width: 901px) {
-  .subnav--phone {
-    display: none;
   }
 }
 

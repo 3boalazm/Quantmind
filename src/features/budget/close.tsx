@@ -10,7 +10,7 @@ import { usePortfolio } from "@/state/portfolio-provider";
 import { Badge, Button, Card, CardHead, Empty, Field, Input, Notice, PageHead, Select, cx } from "@/ui";
 import { Gauge } from "@/ui/charts";
 import { D, N } from "@/ui/text";
-import { BudgetGate, BudgetNav, KIND_LABEL, KIND_TONE, cycleLabel, names, shortDate } from "./shared";
+import { BudgetGate, KIND_LABEL, KIND_TONE, cycleLabel, names, shortDate } from "./shared";
 
 export function BudgetClose() {
   const [cycle, setCycle] = useState<string | null>(null);
@@ -43,7 +43,6 @@ export function BudgetClose() {
           ) : null
         }
       />
-      <BudgetNav />
       <BudgetGate budget={budget}>
         {(data) => (
           <div className="bento">

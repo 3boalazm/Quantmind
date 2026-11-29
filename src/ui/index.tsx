@@ -141,6 +141,39 @@ export function CardHead({
   );
 }
 
+/**
+ * A card that starts closed: the title and one line say what is inside, a tap opens it. For detail that
+ * answers «why» or «how it was counted», so the page opens on what the person came to do.
+ */
+export function Fold({
+  title,
+  hint,
+  className,
+  defaultOpen,
+  bare,
+  children,
+}: {
+  title: ReactNode;
+  hint?: ReactNode;
+  className?: string;
+  defaultOpen?: boolean;
+  /** No card around it: the body holds cards of its own (a grid of them), only the bar that opens it is shown. */
+  bare?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details className={cx(bare ? "fold fold--bare" : "card fold", className)} open={defaultOpen}>
+      <summary className="fold__summary">
+        <span className="fold__text">
+          <span className="card__title">{title}</span>
+          {hint ? <span className="card__hint">{hint}</span> : null}
+        </span>
+      </summary>
+      <div className="fold__body">{children}</div>
+    </details>
+  );
+}
+
 export function Bubble({
   tone,
   children,
